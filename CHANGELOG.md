@@ -8,7 +8,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Focus the plugin on Codex and keep ordinary work, recovery, migration and reusable lessons in one repository workflow. The ChatGPT companion is retired in this release.
 - Write a bounded result with four fields. A base from the brief protects newer decisions when another chat saves first. A pending plan retains its next action during side work.
-- Upgrade from 2.3.0 in place on schema 5. A current checkpoint can cross a release-only change with its original prose and completed-plan identity. Existing stale receipts keep their original bytes.
+- Upgrade in place on schema 5. Current checkpoints from 2.2.3, 2.2.4 and 2.3.0 retain their original prose and completed-plan identity across release-only changes. Previously stale receipts keep their original bytes.
 
 ## [2.3.0] - 2026-11-03
 

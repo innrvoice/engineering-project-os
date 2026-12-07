@@ -59,7 +59,7 @@ $project-os upgrade
 
 Codex previews the upgrade and applies the reviewed operation after authorization, then checks records and changed paths. Locally modified managed content requires an ownership decision before overwriting.
 
-After the upgrade, Codex runs a brief. A current 2.3.0 checkpoint retains its text, completed-plan ID and freshness when only release metadata changes among its inputs. A previously stale checkpoint keeps its original bytes for reconciliation. An active plan keeps its pending approvals. Running the same upgrade again on the migrated project produces no changes.
+After the upgrade, Codex runs a brief. A current checkpoint from 2.2.3, 2.2.4 or 2.3.0 retains its text, completed-plan ID and freshness when only release metadata changes among its inputs. A previously stale checkpoint keeps its original bytes for reconciliation. An active plan keeps its pending approvals. Running the same upgrade again on the migrated project produces no changes.
 
 ## Legacy finding proof ownership
 

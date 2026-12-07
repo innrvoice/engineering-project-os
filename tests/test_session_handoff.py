@@ -122,23 +122,30 @@ class SessionHandoffTest(unittest.TestCase):
         self.assertEqual([p for p in before if after[p] != before[p]], [".agents/STATE.md"])
 
     def test_current_schema5_checkpoint_migrates_but_stale_proof_does_not(self):
-        # Seed a valid receipt using the published schema and a 2.3.0 SYSTEM preimage.
-        system_path = self.root / ".agents/SYSTEM.json"
+        for version in ("2.2.3", "2.2.4", "2.3.0"):
+            with self.subTest(version=version):
+                project = self.parent / version
+                shutil.copytree(self.root, project)
+                self.check_published_handoff_upgrade(project, version)
+
+    def check_published_handoff_upgrade(self, project, version):
+        system_path = project / ".agents/SYSTEM.json"
         system = json.loads(system_path.read_text())
-        system["project_os_version"] = "2.3.0"
+        system["project_os_version"] = version
         write_json(system_path, system)
-        index = json.loads((self.root / system["paths"]["plans"]).read_text())
-        owners = P.checkpoint_record_inputs(self.root, system, index, {})
+        index = json.loads((project / system["paths"]["plans"]).read_text())
+        owners = P.checkpoint_record_inputs(project, system, index, {})
         body = ("# Checkpoint\n\nUpdated: 2026-11-03.\nExecution state: idle.\nActive plan: none.\n"
                 "Outcome: Keep owner decisions.\nVerified: Reviewed.\nRemaining: Wait.\nNext action: Wait.\n")
-        report, _ = P.render_checkpoint(self.root, body, owners)
-        self.state.write_text(report)
-        stale = self.parent / "stale"
-        shutil.copytree(self.root, stale)
+        report, _ = P.render_checkpoint(project, body, owners)
+        state = project / ".agents/STATE.md"
+        state.write_text(report)
+        stale = self.parent / ("stale-" + version)
+        shutil.copytree(project, stale)
         stale_state = stale / ".agents/STATE.md"
         stale_state.write_text(stale_state.read_text().replace("Reviewed.", "Different observations."))
         stale_bytes = stale_state.read_bytes()
-        for root, expected in ((self.root, "CURRENT"), (stale, "STALE")):
+        for root, expected in ((project, "CURRENT"), (stale, "STALE")):
             initial = file_hashes(root)
             self.assertEqual(run_cli("upgrade", "--target", str(root), "--dry-run").returncode, 0)
             self.assertEqual(file_hashes(root), initial)
@@ -148,5 +155,5 @@ class SessionHandoffTest(unittest.TestCase):
             updated = file_hashes(root)
             self.assertEqual(run_cli("upgrade", "--target", str(root)).returncode, 0)
             self.assertEqual(file_hashes(root), updated)
-        self.assertTrue(self.state.read_text().startswith(body + "\n" + P.CHECKPOINT_RECEIPT_PREFIX))
+        self.assertTrue(state.read_text().startswith(body + "\n" + P.CHECKPOINT_RECEIPT_PREFIX))
         self.assertEqual(stale_state.read_bytes(), stale_bytes)

@@ -6090,7 +6090,7 @@ def upgrade_project(
     serialized_system = json.dumps(next_system, indent=2, ensure_ascii=False) + "\n"
     if hashlib.sha256(serialized_system.encode("utf-8")).hexdigest() != original_digest:
         replacements.append((system_path, serialized_system, original_digest))
-    refresh_handoff = schema == SCHEMA_VERSION and original_system.get("project_os_version") == "2.3.0"
+    refresh_handoff = schema == SCHEMA_VERSION and original_system["project_os_version"] != VERSION
     updates = {path: content for path, content, _ in replacements}
     handoff = migrated_checkpoint(root, original_system, updates, snapshots) if refresh_handoff else None
     changed_paths = {path for path, *_ in [*creates, *replacements, *deletions]}

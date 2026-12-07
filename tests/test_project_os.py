@@ -357,6 +357,17 @@ class KnowledgeAssetTest(unittest.TestCase):
             active_text = proof_legacy_section.sub("", text)
             for pattern in retired_channel_claims:
                 self.assertNotRegex(active_text, pattern, path)
+            if path == ROOT / "docs/SETUP.md":
+                # Earlier release numbers in the upgrade instructions identify supported inputs.
+                upgrade_section = re.compile(r"^## Upgrade to .+?\n.*?(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+                match = upgrade_section.search(active_text)
+                self.assertIsNotNone(match)
+                self.assertEqual(match.group().splitlines()[0], "## Upgrade to " + PROJECT_OS.VERSION)
+                self.assertEqual(
+                    set(re.findall(r"\bv?(\d+\.\d+\.\d+)\b", match.group())),
+                    {PROJECT_OS.VERSION, "2.3.0", "2.2.4", "2.2.3"},
+                )
+                active_text = upgrade_section.sub("", active_text)
             current_versions = set(re.findall(r"\bv?(\d+\.\d+\.\d+)\b", active_text))
             self.assertLessEqual(current_versions, {PROJECT_OS.VERSION, "2.3.0"}, path)
             active_release_versions.update(current_versions)
