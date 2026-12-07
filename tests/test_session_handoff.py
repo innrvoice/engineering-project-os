@@ -1,6 +1,7 @@
 """Cross-session decisions and migration of a verified schema-5 handoff."""
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -39,6 +40,14 @@ class SessionHandoffTest(unittest.TestCase):
         if base is not None:
             args.extend(["--expect-base", base])
         return subprocess.run(args, input=json.dumps(fields), text=True, capture_output=True, check=False)
+
+    def test_connected_workflow_contains_an_executable_short_save_example(self):
+        workflow = (self.root / ".agents/WORKFLOW.md").read_text()
+        example = re.search(r"""checkpoint --target "\$repo" --input - --expect-base "\$base" --json <<'JSON'\n(.*)\nJSON""", workflow)
+        self.assertIsNotNone(example)
+        result = self.save(self.brief()["base"], json.loads(example.group(1)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["checkpoint"], "CURRENT")
 
     def test_two_writers_cannot_replace_one_anothers_decisions(self):
         base = self.brief()["base"]

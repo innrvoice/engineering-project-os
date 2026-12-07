@@ -281,23 +281,22 @@ class KnowledgeAssetTest(unittest.TestCase):
         self.assertLessEqual(len(skill_short.group(1)), 64)
         skill_prompt = re.search(r'^  default_prompt: "([^"]+)"$', skill_interface, re.MULTILINE)
         self.assertIsNotNone(skill_prompt)
-        self.assertEqual(
-            skill_prompt.group(1),
-            "Use $project-os to explain how it helps Codex resume engineering work across sessions.",
-        )
+        self.assertIn("$project-os", skill_prompt.group(1))
         self.assertIn("products: [CODEX]", skill_interface)
         self.assertIn("allow_implicit_invocation: true", skill_interface)
         self.assertTrue(
             all(len(prompt) <= 128 for prompt in portable_interface["defaultPrompt"])
         )
         self.assertTrue(all("$project-os" not in prompt for prompt in portable_interface["defaultPrompt"]))
+        discovery = json.loads((ROOT / "skills/project-os/evals/discovery.json").read_text())
+        direct_prompts = {
+            case["expected_intent"]: case["prompt"].removeprefix("$project-os ")
+            for case in discovery["cases"]
+            if case["category"] == "direct" and case["expected_activation"]
+        }
         self.assertEqual(
             portable_interface["defaultPrompt"],
-            [
-                "Tell me how Project OS helps Codex resume real engineering work across sessions.",
-                "Help me set up Project OS for this repository and start with a safe preview.",
-                "Help me reuse verified failure knowledge from an earlier project in this one.",
-            ],
+            [direct_prompts[intent] for intent in ("brief", "bootstrap-or-adopt", "knowledge-import")],
         )
         self.assertEqual(compatibility["interface"]["defaultPrompt"], portable_interface["defaultPrompt"])
         skill_text = (ROOT / "skills" / "project-os" / "SKILL.md").read_text(

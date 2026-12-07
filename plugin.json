@@ -30,7 +30,7 @@
         "privacyPolicyURL": "https://github.com/innrvoice/engineering-project-os/blob/main/docs/PRIVACY.md",
         "termsOfServiceURL": "https://github.com/innrvoice/engineering-project-os/blob/main/docs/TERMS.md",
         "defaultPrompt": [
-          "Tell me how Project OS helps Codex resume real engineering work across sessions.",
+          "Read this project's handoff and tell me the next action and which decisions are still open.",
           "Help me set up Project OS for this repository and start with a safe preview.",
           "Help me reuse verified failure knowledge from an earlier project in this one."
         ],

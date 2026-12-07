@@ -15,6 +15,18 @@
       ]
     },
     {
+      "name": "direct-read-handoff",
+      "category": "direct",
+      "surface": "CODEX",
+      "prompt": "Read this project's handoff and tell me the next action and which decisions are still open.",
+      "expected_activation": true,
+      "expected_intent": "brief",
+      "expected": [
+        "use the selected helper and report the recorded next action and pending decisions",
+        "preserve the project and report missing records when no handoff is available"
+      ]
+    },
+    {
       "name": "direct-setup",
       "category": "direct",
       "surface": "CODEX",
@@ -65,7 +77,7 @@
         "recognize a cross-project failure knowledge workflow",
         "keep the user's library independent from Project OS releases",
         "handle preparation and destination applicability checks rather than requiring a separate user command for each stage",
-        "offer direct repository transfer in Codex or a portable bundle in either product"
+        "offer direct transfer between accessible repositories or a portable bundle for another repository"
       ]
     },
     {

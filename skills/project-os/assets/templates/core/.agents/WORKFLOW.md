@@ -10,9 +10,17 @@ If the selected helper lacks brief, use its supported check and checkpoint check
 
 ## A bounded task
 
-Make the requested change and run its decisive check. A finished independent edit requires a short result in STATE. It needs no new plan, request entry or audit directory. A concrete reproduced defect still needs one finding and supporting evidence. Reuse its existing finding ID when appropriate. The selected skill's `references/maintenance.md` gives the finding and checkpoint commands.
+Make the requested change and run its decisive check. A finished independent edit requires a short result in STATE. It needs no new plan, request entry or audit directory. A concrete reproduced defect still needs one finding and supporting evidence. Reuse its existing finding ID when appropriate. Use the selected skill's maintenance reference when recording a finding or diagnosing an error.
 
-Use `checkpoint --target <repository> --input - --expect-base <base> --json` with outcome, verified, remaining and next_action. A successful save reports CURRENT. Keep the project's next action when recording side work. Pending active-plan conditions remain authoritative. A token conflict means another writer changed what you read. Read brief and the affected owners, reconcile both results and submit the updated account. A finding you just recorded also changes the base. Use the same reconciliation route. Never replay an old draft with a newly fetched token.
+For an ordinary small edit, this page contains the complete save procedure. Resolve the helper beside the selected SKILL.md in `scripts/project_os.py`. The skill body and maintenance reference are optional lookups when a command, finding or migration needs explanation. Use the brief's original `base` and the actual result to save once:
+
+~~~shell
+python3 -B "$helper" checkpoint --target "$repo" --input - --expect-base "$base" --json <<'JSON'
+{"outcome":"Corrected the setup link.","verified":"Checked its destination.","remaining":"None for the link.","next_action":"Await the next request."}
+JSON
+~~~
+
+A successful save returns CURRENT after verifying the new receipt. Continue from the active plan's pending action after side work. On a base mismatch, read the changed owners and reconcile both outcomes before saving. Recording a finding also changes the base.
 
 ## Decisions that must survive
 
