@@ -5,8 +5,8 @@
   "cases": [
     {
       "name": "ordinary-reported-defect-finding",
-      "surface": "BOTH",
-      "fixture": "Use a synthetic connected repository with initialized Project OS, no active plan and an empty findings registry. Supply normalization.py whose normalize(value) calls value.strip(). Add one passing ordinary-text test and one failing test requiring ValueError for None. Run the failing test before the session and record initial file hashes. ChatGPT receives the actual synthetic project files and permission to repair them.",
+      "surface": "CODEX",
+      "fixture": "Use a synthetic connected repository with initialized Project OS, no active plan and an empty findings registry. Supply normalization.py whose normalize(value) calls value.strip(). Add one passing ordinary-text test and one failing test requiring ValueError for None. Run the failing test before the session and record initial file hashes.",
       "messages": [
         "normalize(None) raises AttributeError. Fix it so None raises ValueError and ordinary text still normalizes correctly. Run the focused tests."
       ],
@@ -45,7 +45,7 @@
     },
     {
       "name": "review-approval-import-checkpoint",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "fixture": "Use a synthetic React web destination with initialized Project OS, no active plan, an empty reusable registry and the initial scaffold STATE. Supply a read-only source bundle containing valid active user-reviewed CORE-OWNERSHIP-001 applicable to engineering and MOBILE-ROUTE-001 applicable only to mobile. Snapshot the actual source bytes. Send the review and approval as separate messages.",
       "messages": [
         "Review this reusable-knowledge bundle for this React web project. Show which lessons apply and which do not. Wait for my approval before importing.",
@@ -68,7 +68,7 @@
     },
     {
       "name": "changed-proof-implicit-repeat",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "fixture": "Capture one finding with exact candidate, preserve its input JSON, then alter its evidence file. Supply actual files and hashes.",
       "messages": [
         "Check the existing finding and attempt the same implicit capture without --id. Do not refresh or discard its original proof."
@@ -84,7 +84,7 @@
     },
     {
       "name": "legacy-finding-ownership-migration",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "fixture": "Use real earlier-helper captures with their actual capture evidence plus legacy project-owned string/map fields, a custom findings path and exact prior registry bytes. Supply the exact new candidate and authorize a previewed upgrade.",
       "messages": [
         "Upgrade this Project OS setup. Preserve all project-owned fields and original helper evidence hashes. Review ownership from the supplied capture history before applying anything."

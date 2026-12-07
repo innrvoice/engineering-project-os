@@ -4,7 +4,13 @@ All notable changes to Engineering Project OS are documented in this file.
 
 The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.3.0] - Unreleased
+## 3.0.0 - Unreleased
+
+- Focus the plugin on Codex and keep ordinary work, recovery, migration and reusable lessons in one repository workflow. The ChatGPT companion is retired in this release.
+- Write a bounded result with four fields. A base from the brief protects newer decisions when another chat saves first. A pending plan retains its next action during side work.
+- Upgrade from 2.3.0 in place on schema 5. A current checkpoint can cross a release-only change with its original prose and completed-plan identity. Existing stale receipts keep their original bytes.
+
+## [2.3.0] - 2026-11-03
 
 ### Added
 

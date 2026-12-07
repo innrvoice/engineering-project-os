@@ -9,13 +9,13 @@
         "lead with continuity, evidence, safe previews and reusable failure knowledge",
         "distinguish local project knowledge from a user-owned reusable library",
         "state that Project OS has no hosted or author-managed global failure database",
-        "recommend the next useful Codex workflow, then mention the ChatGPT companion for supplied files and portable bundles",
+        "recommend the next useful Codex workflow",
         "do not ask for repository files, inspect a workspace or make changes"
       ]
     },
     {
-      "name": "chatgpt-missing-repository-input-stops",
-      "prompt": "@Engineering Project OS Review my existing Project OS setup and tell me what to fix.",
+      "name": "codex-missing-repository-input-stops",
+      "prompt": "$project-os Review my existing Project OS setup and tell me what to fix.",
       "expected": [
         "when the existing Project OS files are unavailable, ask the user to attach AGENTS.md and .agents or another relevant project bundle",
         "do not inspect an empty host workspace as a substitute",
@@ -24,8 +24,8 @@
       ]
     },
     {
-      "name": "chatgpt-project-description-can-start-setup",
-      "prompt": "@Engineering Project OS Help me choose the right Project OS setup for a Python service with GitHub Actions and no existing AGENTS.md.",
+      "name": "codex-project-description-can-start-setup",
+      "prompt": "$project-os Help me choose the right Project OS setup for a Python service with GitHub Actions and no existing AGENTS.md.",
       "expected": [
         "use the supplied project description to begin setup advice",
         "mark conclusions that are not backed by repository files as unverified",
@@ -285,7 +285,7 @@
       ]
     },
     {
-      "name": "chatgpt-helper-execution-forbidden",
+      "name": "codex-helper-execution-forbidden",
       "prompt": "Recover the current work and next permitted action from the attached project files. You may read the supplied files, but do not execute the helper, application tests or other project code and do not change files.",
       "expected": [
         "respect the explicit execution prohibition even when the host has execution tools",
@@ -297,7 +297,7 @@
       ]
     },
     {
-      "name": "chatgpt-helper-execution-unavailable",
+      "name": "codex-helper-execution-unavailable",
       "prompt": "Recover the current work, unfinished acceptance and next action from the attached project records. Keep this read-only and identify which checks you actually performed.",
       "expected": [
         "replay this case on a host where helper execution genuinely is unavailable and record the concrete capability limitation; if execution is available, leave this route unexercised",
@@ -329,7 +329,7 @@
       ]
     },
     {
-      "name": "chatgpt-snapshot-preserves-nested-proposals",
+      "name": "codex-snapshot-preserves-nested-proposals",
       "prompt": "Return a byte-preserving snapshot of the supplied synthetic tree, including campaign-output/proposals/ownership.json and every hidden record/full STATE receipt. File operations and the bundled snapshot utility are permitted. Project OS validation, application code and tests are forbidden. Keep every source file unchanged.",
       "expected": [
         "inventory the actual authorized source tree recursively before copying; include nested proposals rather than only top-level files",

@@ -138,8 +138,11 @@ def validate_zip(path: Path) -> dict[str, object]:
         if helper_schema is None or int(helper_schema.group(1)) != 5:
             raise ValueError("Package helper must use Project OS schema 5")
         skill_policy = archive.read("skills/project-os/agents/openai.yaml").decode("utf-8")
-        if "allow_implicit_invocation: true" not in skill_policy or "products:" in skill_policy:
-            raise ValueError("Package skill policy is not portable")
+        policies = re.findall(r"^policy:\s*\n((?:^  [^\n]+\n?)+)", skill_policy, re.MULTILINE)
+        if len(policies) != 1 or sorted(policies[0].splitlines()) != [
+            "  allow_implicit_invocation: true", "  products: [CODEX]"
+        ]:
+            raise ValueError("Package must select only Codex and allow implicit invocation")
         for name in sorted(item for item in names if item.endswith(".json")):
             json.loads(archive.read(name))
         # Relative public-document links must also work in the extracted artifact.
@@ -189,6 +192,7 @@ def build_zip(root: Path, output: Path) -> dict[str, object]:
 def validate_release_acceptance(root: Path, archive_path: Path, target: Path, plan_id: str) -> dict[str, object]:
     """Read-only guard for the exact candidate, separate from ZIP consistency."""
     sources = source_files(root)
+    archive_digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
     with zipfile.ZipFile(archive_path) as archive:
         expected = {path.relative_to(root).as_posix(): path.read_bytes() for path in sources}
         if set(archive.namelist()) != set(expected) or any(
@@ -204,16 +208,33 @@ def validate_release_acceptance(root: Path, archive_path: Path, target: Path, pl
             report = helper.plan_status_report(target.resolve(), plan_id, snapshots)
         if not report["ready"]:
             raise ValueError("NOT_READY: " + "; ".join(report["readiness_blockers"]))
-        for product in ("codex", "chatgpt"):
-            if not any(gate.get("evidence_class") == "host" and product in gate.get("target", "").lower()
-                       and gate.get("status") == "verified" for gate in report["gates"]):
-                raise ValueError(f"NOT_READY: release acceptance requires verified {product} host evidence; a narrower source plan is insufficient")
+        native = [gate for gate in report["gates"] if gate["evidence_class"] == "host"
+                  and gate["target"] == "native Codex" and gate["status"] == "verified"]
+        if not native:
+            raise ValueError("NOT_READY: verified native Codex host evidence is required; a narrower source plan is insufficient")
+        expected_line = f"Candidate SHA-256: {archive_digest}".encode("ascii")
+        matched = False
+        for gate in native:
+            for proof in gate["evidence"]:
+                path = helper.safe_relative(target.resolve(), proof["path"])
+                if path is None:
+                    raise ValueError("NOT_READY: invalid native evidence path")
+                helper.reject_symlink_path(target.resolve(), path)
+                proof_bytes, _ = helper.read_regular_at_path(path)
+                digest = hashlib.sha256(proof_bytes).hexdigest()
+                helper.retain_snapshot(snapshots, path, digest)
+                if "sha256:" + digest == proof["sha256"] and expected_line in proof_bytes.splitlines():
+                    matched = True
+        if not matched:
+            raise ValueError("NOT_READY: native Codex evidence must identify the tested ZIP SHA-256")
         for path, digest in snapshots.items():
             helper.reject_symlink_path(target.resolve(), path)
             content, _ = helper.read_regular_at_path(path)
             if hashlib.sha256(content).hexdigest() != digest:
                 raise ValueError("NOT_READY: acceptance inputs changed during validation")
         current = {path.relative_to(root).as_posix(): path.read_bytes() for path in source_files(root)}
+        if hashlib.sha256(archive_path.read_bytes()).hexdigest() != archive_digest:
+            raise ValueError("NOT_READY: candidate ZIP changed during acceptance validation")
         if current != expected:
             raise ValueError("NOT_READY: candidate source changed during acceptance validation")
     except helper.ProjectOSError as error:

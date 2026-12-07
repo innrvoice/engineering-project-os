@@ -40,7 +40,7 @@ Without the required execution, do not change records, save a receipt or close a
 
 ## Save findings and a current handoff
 
-The connected WORKFLOW requires writeback even for a bounded repair without a plan and for supplied project copies in ChatGPT. First apply the capability route above; unavailable required execution leaves the input unchanged and writeback explicitly unperformed. With execution available and permitted, reproduce the defect and save observed commands/results in a repository evidence file, then use the finding helper with a temporary JSON input:
+The connected WORKFLOW requires writeback even for a bounded repair without a plan. First apply the capability route above; unavailable required execution leaves the input unchanged and writeback explicitly unperformed. With execution available and permitted, reproduce the defect and save observed commands/results in a repository evidence file, then use the finding helper with a temporary JSON input:
 
 ~~~json
 {
@@ -59,16 +59,17 @@ python3 /absolute/path/to/project-os/scripts/project_os.py finding record --targ
 
 Search existing findings first. Use `--id <existing-id>` to update the same finding; verified or fixed_unverified input also needs resolution. The helper allocates the next stable ID, retains evidence SHA-256 values, preserves local fields on explicit updates and reuses an exact repeated input. It does not guess semantic equivalence or whether your status is justified. `check` verifies captured evidence hashes when present, while legacy findings remain compatible.
 
-After the task, a pending knowledge review or an approved transfer, reconcile STATE against the real records. Create a UTF-8 draft outside record owners with Updated, Execution state, Active plan, Outcome, Verified, Remaining and Next action lines. Use the actual index state and the connected WORKFLOW example; keep the draft at most 78 lines. Then preview, save and verify:
+For a bounded task, keep the `base` returned by the brief you used to make the decision. Pipe one JSON object into the selected helper. For example, when a typo was the only task:
 
 ~~~shell
-python3 /absolute/path/to/project-os/scripts/project_os.py checkpoint --target /path/to/repository --draft /private/tmp/checkpoint.md --dry-run
-python3 /absolute/path/to/project-os/scripts/project_os.py checkpoint --target /path/to/repository --draft /private/tmp/checkpoint.md
-python3 /absolute/path/to/project-os/scripts/project_os.py checkpoint --target /path/to/repository --check --json
-python3 /absolute/path/to/project-os/scripts/project_os.py check --target /path/to/repository
+printf '%s\n' '{"outcome":"Fixed the setup link.","verified":"Checked the destination against the repository URL.","remaining":"None for the link change.","next_action":"Await the next request."}' | python3 -B "$helper" checkpoint --target "$repo" --input - --expect-base "$base" --json
 ~~~
 
-The helper writes only STATE and appends a receipt binding its body and current record owners, active plan/contract and active Program where applicable. Checkpoint does not complete or activate a plan. `checkpoint --check` is read-only and fails for missing, malformed or stale proof, including a later registry or active-contract change. General `check` still validates structure and preserves old records. CURRENT proves file identity and consistency, not the completeness or truth of your prose. A read-only fresh session reports stale/missing receipts without rewriting them; with write authority, reconcile and save before continuing.
+Here `helper` and `repo` are the selected helper and repository paths. Use the actual result. A successful write returns CURRENT. An active contract supplies outstanding obligations and the first pending gate's next action. Preserve any separate task follow-up. With no active plan, an active Program still governs the next steps.
+
+On a base mismatch, read brief and inspect the changed owners. Keep both outcomes, then save with the base of that reconciled read. A finding you just recorded also changes the base. A stale receipt can have a usable base when its current owners are structurally valid. A malformed structure requires repair before a write. An older installed helper can still use its supported Markdown draft, preview and checkpoint check.
+
+For a full handoff, use `checkpoint --draft <markdown> --expect-base <base>`. A draft has Updated, Execution state, Active plan, Outcome, Verified, Remaining and Next action lines. Use `--dry-run` to preview. A guarded close writes its own idle receipt. Read-only checks use `checkpoint --check --json` or the next session's brief.
 
 ## Repair
 
@@ -204,6 +205,8 @@ Apply only the same reviewed command without `--dry-run`. Closure copies the exa
 The checker verifies indexed paths and hashes. Describe this as tamper-evident history, not immutable storage, signing or prevention of a deliberate archive-plus-index rewrite.
 
 ## Upgrade
+
+When upgrading from 2.3.0, use the new helper in the existing repository. If the host protects .agents from writes, use its permission prompt for the exact previewed operation. After a denied write, inspect the actual files before reporting an outcome. Preserve current checkpoint prose and closure identity when the release metadata is its only changed input. Check the result with a fresh brief. An already stale receipt or an ownership conflict requires inspection. A second clean upgrade is a no-op.
 
 Use one helper command for every connected repository:
 

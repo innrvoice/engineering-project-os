@@ -1,7 +1,7 @@
 {
   "name": "engineering-project-os",
-  "version": "2.3.0",
-  "description": "Keep long-running Codex work resumable and reuse verified failure knowledge safely between your own projects. ChatGPT is a companion for supplied files and portable bundles.",
+  "version": "3.0.0",
+  "description": "Resume long-running engineering work in Codex from decisions, evidence and checkpoints in your repository.",
   "author": {
     "name": "Pavel Bochkov Rastopchin",
     "url": "https://github.com/innrvoice"
@@ -9,12 +9,12 @@
   "homepage": "https://github.com/innrvoice/engineering-project-os",
   "repository": "https://github.com/innrvoice/engineering-project-os",
   "license": "MIT",
-  "keywords": ["codex", "developer-tools", "engineering-workflow", "repository", "project-state", "continuity", "failure-knowledge", "cross-project", "engineering-memory", "chatgpt"],
+  "keywords": ["codex", "developer-tools", "engineering-workflow", "repository", "project-state", "continuity", "failure-knowledge", "cross-project", "engineering-memory"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Engineering Project OS",
     "shortDescription": "Developer workflows for Codex",
-    "longDescription": "Developer tooling for Codex to resume repository work across sessions and persist plans, findings, evidence and checkpoints. Use this when work must survive context compaction or reviewed failure lessons need to move into another repository you own. Project OS inspects, bootstraps, validates, repairs and upgrades visible repository records with previews before writes. ChatGPT is a companion for explanation, supplied project files and portable knowledge bundles. Do not use it for ordinary one-session coding or as an automatic global knowledge service.",
+    "longDescription": "Codex reads the current plan, recovers pending decisions and records what changed before the next session. Keep evidence in the repository and bring reviewed lessons into another project you own. Preview changes when connecting or upgrading an existing project.",
     "developerName": "Pavel Bochkov Rastopchin",
     "category": "Developer Tools",
     "capabilities": [

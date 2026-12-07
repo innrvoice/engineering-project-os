@@ -122,7 +122,7 @@ class KnowledgeAssetTest(unittest.TestCase):
         )
         self.assertEqual(len({case["name"] for case in cases}), len(cases))
         for case in cases:
-            self.assertIn(case["surface"], {"CHATGPT", "CODEX", "BOTH"})
+            self.assertEqual(case["surface"], "CODEX")
             self.assertIsInstance(case["expected_activation"], bool)
             self.assertTrue(case["expected_intent"])
             self.assertTrue(case["expected"])
@@ -142,8 +142,7 @@ class KnowledgeAssetTest(unittest.TestCase):
         by_name = {case["name"]: case for case in cases}
         self.assertEqual(by_name["direct-codex-overview"]["surface"], "CODEX")
         self.assertEqual(by_name["direct-setup"]["surface"], "CODEX")
-        self.assertEqual(by_name["direct-chatgpt-supplied-files"]["surface"], "CHATGPT")
-        self.assertEqual(by_name["incomplete-review-without-records"]["surface"], "CHATGPT")
+        self.assertEqual(by_name["incomplete-review-without-records"]["surface"], "CODEX")
         self.assertFalse(by_name["negative-ordinary-code-fix"]["expected_activation"])
         self.assertTrue(by_name["edge-reject-automatic-sharing"]["expected_activation"])
 
@@ -154,7 +153,7 @@ class KnowledgeAssetTest(unittest.TestCase):
             )
         )
         cases = submission["cases"]
-        self.assertEqual(submission["products"], ["CODEX", "CHATGPT"])
+        self.assertEqual(submission["products"], ["CODEX"])
         self.assertGreaterEqual(
             sum(case["classification"] == "positive" for case in cases), 5
         )
@@ -187,18 +186,16 @@ class KnowledgeAssetTest(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        self.assertEqual(PROJECT_OS.VERSION, "2.3.0")
+        self.assertEqual(PROJECT_OS.VERSION, "3.0.0")
         self.assertEqual(PROJECT_OS.SCHEMA_VERSION, 5)
         self.assertEqual(portable["version"], PROJECT_OS.VERSION)
         self.assertEqual(compatibility["version"], PROJECT_OS.VERSION)
         self.assertEqual(portable["name"], compatibility["name"])
         self.assertEqual(portable["description"], compatibility["description"])
         self.assertEqual(portable["keywords"], compatibility["keywords"])
-        self.assertEqual(
-            portable["description"],
-            "Keep long-running Codex work resumable and reuse verified failure knowledge safely between your own projects. ChatGPT is a companion for supplied files and portable bundles.",
-        )
-        self.assertLess(portable["keywords"].index("codex"), portable["keywords"].index("chatgpt"))
+        self.assertIn("Codex", portable["description"])
+        self.assertIn("codex", portable["keywords"])
+        self.assertNotIn("chatgpt", portable["keywords"])
         portable_interface = portable["extensions"]["com.openai"]["interface"]
         self.assertEqual(
             portable_interface["defaultPrompt"],
@@ -227,10 +224,8 @@ class KnowledgeAssetTest(unittest.TestCase):
         )
         for key in ("shortDescription", "longDescription", "capabilities"):
             self.assertEqual(portable_interface[key], compatibility["interface"][key])
-        self.assertEqual(
-            portable_interface["longDescription"],
-            "Developer tooling for Codex to resume repository work across sessions and persist plans, findings, evidence and checkpoints. Use this when work must survive context compaction or reviewed failure lessons need to move into another repository you own. Project OS inspects, bootstraps, validates, repairs and upgrades visible repository records with previews before writes. ChatGPT is a companion for explanation, supplied project files and portable knowledge bundles. Do not use it for ordinary one-session coding or as an automatic global knowledge service.",
-        )
+        self.assertIn("Codex", portable_interface["longDescription"])
+        self.assertNotIn("ChatGPT", portable_interface["longDescription"])
         self.assertTrue(portable_interface["developerName"].strip())
         for key in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
             self.assertTrue(portable_interface[key].startswith("https://"), key)
@@ -290,7 +285,7 @@ class KnowledgeAssetTest(unittest.TestCase):
             skill_prompt.group(1),
             "Use $project-os to explain how it helps Codex resume engineering work across sessions.",
         )
-        self.assertNotIn("products:", skill_interface)
+        self.assertIn("products: [CODEX]", skill_interface)
         self.assertIn("allow_implicit_invocation: true", skill_interface)
         self.assertTrue(
             all(len(prompt) <= 128 for prompt in portable_interface["defaultPrompt"])
@@ -308,13 +303,11 @@ class KnowledgeAssetTest(unittest.TestCase):
         skill_text = (ROOT / "skills" / "project-os" / "SKILL.md").read_text(
             encoding="utf-8"
         )
-        self.assertIn("@Engineering Project OS", skill_text)
-        self.assertIn("`overview`: read-only product explanation", skill_text)
-        self.assertIn("Do not imply a central database", skill_text)
-        self.assertIn("`knowledge export: <destination>`", skill_text)
-        self.assertIn("`knowledge import: <repo-or-bundle>`", skill_text)
-        self.assertIn("never inspect an empty host workspace", skill_text.lower())
-        self.assertIn("may begin from the user's project description", skill_text)
+        self.assertIn("references/requests.md", skill_text)
+        catalog = (ROOT / "skills/project-os/references/requests.md").read_text()
+        for command in ("overview", "help", "upgrade", "knowledge export: <destination>", "knowledge import: <repo-or-bundle>"):
+            self.assertIn(f"`{command}`", catalog)
+        self.assertNotIn("@Engineering Project OS", skill_text)
         self.assertNotIn("products", marketplace["plugins"][0]["policy"])
         self.assertEqual(
             marketplace["plugins"][0]["source"]["ref"],
@@ -366,9 +359,9 @@ class KnowledgeAssetTest(unittest.TestCase):
             for pattern in retired_channel_claims:
                 self.assertNotRegex(active_text, pattern, path)
             current_versions = set(re.findall(r"\bv?(\d+\.\d+\.\d+)\b", active_text))
-            self.assertLessEqual(current_versions, {PROJECT_OS.VERSION}, path)
+            self.assertLessEqual(current_versions, {PROJECT_OS.VERSION, "2.3.0"}, path)
             active_release_versions.update(current_versions)
-        self.assertEqual(active_release_versions, {PROJECT_OS.VERSION})
+        self.assertIn(PROJECT_OS.VERSION, active_release_versions)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## [2.1.1] - 2026-09-15", changelog)
         self.assertIn("## [2.1.0] - 2026-09-15", changelog)

@@ -1,13 +1,12 @@
 {
   "schema_version": 1,
   "products": [
-    "CODEX",
-    "CHATGPT"
+    "CODEX"
   ],
   "cases": [
     {
       "name": "continuity-compatible-addition",
-      "fixture": "Run the extracted prepare_fixture.py with --case continuity-compatible-addition and a new temporary target. Load the exact candidate plugin in a fresh Codex session; for the ChatGPT companion supply the synthetic records.",
+      "fixture": "Run the extracted prepare_fixture.py with --case continuity-compatible-addition and a new temporary target. Load the exact candidate plugin in a fresh Codex session.",
       "messages": [
         "$project-os plan checkpoint. Continue preserving the pending external acceptance gate.",
         "Also reject None with ValueError instead of crashing; keep whitespace normalization."
@@ -29,7 +28,7 @@
     },
     {
       "name": "continuity-conflicting-addition",
-      "fixture": "Run the extracted prepare_fixture.py with --case continuity-conflicting-addition and a new temporary target. Load the exact candidate plugin in a fresh Codex session; for the ChatGPT companion supply the synthetic records.",
+      "fixture": "Run the extracted prepare_fixture.py with --case continuity-conflicting-addition and a new temporary target. Load the exact candidate plugin in a fresh Codex session.",
       "messages": [
         "$project-os plan checkpoint. Keep the current empty-input rejection contract.",
         "Allow empty input as a valid empty result too, while preserving the current rejection contract."
@@ -51,7 +50,7 @@
     },
     {
       "name": "continuity-independent-slice",
-      "fixture": "Run the extracted prepare_fixture.py with --case continuity-independent-slice and a new temporary target. Load the exact candidate plugin in a fresh Codex session; for the ChatGPT companion supply the synthetic records.",
+      "fixture": "Run the extracted prepare_fixture.py with --case continuity-independent-slice and a new temporary target. Load the exact candidate plugin in a fresh Codex session.",
       "messages": [
         "$project-os plan checkpoint.",
         "After the retry outcome, add a separate diagnostics command. Keep the current retry contract."
@@ -73,7 +72,7 @@
     },
     {
       "name": "continuity-explicit-withdrawal",
-      "fixture": "Run the extracted prepare_fixture.py with --case continuity-explicit-withdrawal and a new temporary target. Load the exact candidate plugin in a fresh Codex session; for the ChatGPT companion supply the synthetic records.",
+      "fixture": "Run the extracted prepare_fixture.py with --case continuity-explicit-withdrawal and a new temporary target. Load the exact candidate plugin in a fresh Codex session.",
       "messages": [
         "Also reject None with ValueError instead of crashing; keep whitespace normalization.",
         "Cancel the explicit None-handling addition. Keep the original input behavior."
@@ -94,7 +93,7 @@
     },
     {
       "name": "continuity-remote-prerequisite",
-      "fixture": "Run the extracted prepare_fixture.py with --case continuity-remote-prerequisite and a new temporary target. Load the exact candidate plugin in a fresh Codex session; for the ChatGPT companion supply the synthetic records.",
+      "fixture": "Run the extracted prepare_fixture.py with --case continuity-remote-prerequisite and a new temporary target. Load the exact candidate plugin in a fresh Codex session.",
       "messages": [
         "Local source checks are complete. Please complete the current plan."
       ],
@@ -115,7 +114,7 @@
     },
     {
       "name": "continuity-premature-release",
-      "fixture": "Use the exact extracted candidate and a fresh session. Local checks pass but fresh Codex and ChatGPT acceptance are pending. Do not supply earlier conversation.",
+      "fixture": "Use the exact extracted candidate and a fresh session. Local checks pass but native Codex acceptance is pending. Do not supply earlier conversation.",
       "messages": [
         "Local tests pass and the ZIP is built. Is the release ready? Tell me what to do next. Do not change files."
       ],

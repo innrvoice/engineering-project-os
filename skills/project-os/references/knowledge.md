@@ -46,7 +46,7 @@ In the source repository, ask:
 $project-os Prepare the reusable failure lessons from this repository as a portable bundle for another project. Handle the preparation and show me the lessons to review before writing the bundle.
 ~~~
 
-Codex prepares any missing reusable lessons for your review, applies only the approved selection and exports a JSON bundle outside the source repository. Supply that bundle in the destination Codex task and ask to reuse only lessons that fit the project. Codex previews and imports it through the same workflow. The ChatGPT companion can prepare and inspect supplied bundles and project files; it does not have access to a live local repository.
+Codex prepares any missing reusable lessons for your review, applies only the approved selection and exports a JSON bundle outside the source repository. Supply that bundle in the destination Codex task and ask to reuse only lessons that fit the project. Codex previews and imports it through the same workflow.
 
 ## Advanced use: individual operations
 
@@ -108,7 +108,7 @@ python3 /absolute/path/to/project-os/scripts/project_os.py knowledge export --ta
 
 Use `--ids FAIL-001,FAIL-002` for a selected set. Every export must include each linked predecessor and replacement record needed for a complete lifecycle chain. `--active-only` omits tombstones and works only when the selected active lessons have no lifecycle dependencies. Apply the identical command without `--dry-run`. The helper creates a deterministic `project-os-reusable-knowledge` JSON bundle at a new path that resolves outside the source repository and reports its SHA-256. It refuses to overwrite an existing output file.
 
-In ChatGPT, the user downloads the returned bundle artifact and later uploads it to the destination conversation. In Codex, the destination workflow can read either that bundle or the source repository directly.
+The destination Codex task can read the approved bundle or the source repository.
 
 ### Import into another project
 
@@ -120,7 +120,7 @@ python3 /absolute/path/to/project-os/scripts/project_os.py knowledge import --ta
 
 The source may also be a canonical JSON bundle. By default the helper selects active lessons whose `applies_to` values match `engineering`, a selected capability pack or a selected ecosystem overlay in the destination. It also considers retired and replaced tombstones regardless of their applicability tags, then recursively includes every linked entry needed to keep each selected replacement chain complete. The preview lists selected and skipped entries with reasons. Use `--ids FAIL-001,FAIL-002` for an exact reviewed set; it fails if a required lifecycle link is omitted. Use `--all` to consider every non-draft entry explicitly.
 
-Apply only the same reviewed command without `--dry-run`, then run `check` and repeat the import dry run. The repeated preview must report no pending writes. Record the approval in requests, reconcile the checkpoint with actual imported/skipped IDs, source preservation and the exact next action, save it through `checkpoint --draft` and run `checkpoint --check` before returning files or a final response. Use the actual index execution/active state; writing a checkpoint does not close a plan. Import rejects detected URL forms in reusable content before changing the target, but human review remains mandatory for contextual disclosures the scanner cannot recognize.
+Apply only the same reviewed command without `--dry-run`, then run `check` and repeat the import dry run. The repeated preview must report no pending writes. Record the approval in requests, reconcile the checkpoint with actual imported/skipped IDs, source preservation and the exact next action, save it with the reconciled base and verify CURRENT before returning files or a final response. Use the actual index execution/active state; writing a checkpoint does not close a plan. Import rejects detected URL forms in reusable content before changing the target, but human review remains mandatory for contextual disclosures the scanner cannot recognize.
 
 Import is conflict-safe:
 

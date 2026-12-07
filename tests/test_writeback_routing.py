@@ -62,11 +62,10 @@ class WritebackRoutingTest(unittest.TestCase):
 
     def test_new_template_route_is_not_duplicated_on_upgrade(self):
         agents = (self.root / "AGENTS.md").read_bytes()
-        self.assertIn(b"Plan-free does not mean record-free.", agents)
+        self.assertEqual(agents.count(P.WORKFLOW_WRITEBACK_ROUTE.encode()), 1)
         upgraded = run_cli("upgrade", "--target", str(self.root))
         self.assertEqual(upgraded.returncode, 0, upgraded.stdout + upgraded.stderr)
         self.assertEqual((self.root / "AGENTS.md").read_bytes(), agents)
-        self.assertNotIn(P.WORKFLOW_WRITEBACK_ROUTE.encode(), agents)
 
     def test_bootstrap_with_existing_instructions_previews_and_appends_same_route(self):
         target = self.parent / "existing-instructions"

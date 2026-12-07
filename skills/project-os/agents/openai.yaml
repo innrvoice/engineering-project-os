@@ -7,3 +7,4 @@ interface:
   default_prompt: "Use $project-os to explain how it helps Codex resume engineering work across sessions."
 policy:
   allow_implicit_invocation: true
+  products: [CODEX]

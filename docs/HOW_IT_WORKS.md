@@ -48,7 +48,7 @@ A finding starts with an observation and the next check. A confirmed mechanism c
 
 For reuse, Codex preserves the trigger, mechanism, prevention, decisive check and limits while removing private context. You review and approve the proposal. The destination receives the selection, explains skips and preserves conflicting local changes. Repeating the import does not duplicate lessons.
 
-The source stays unchanged. Portable bundles serve another machine or ChatGPT. The publisher receives no lessons and nothing synchronizes automatically. See [Usage](USAGE.md).
+The source stays unchanged. Portable bundles serve another machine. The publisher receives no lessons and nothing synchronizes automatically. See [Usage](USAGE.md).
 
 <a id="scene-three-coordinate-a-real-multi-phase-migration"></a>
 <a id="the-repository-model"></a>
@@ -59,17 +59,11 @@ Standard is the normal setup. A bounded repair can stay plan-free while saving f
 
 ## Installation and repository connection
 
-Directory is the primary [installation channel](https://chatgpt.com/plugins/plugins_6aa793523ba481918ea921c5438d98c9). This guide describes 2.3.0 source; verify the actual channel and installed version separately. Connecting a repository creates or adopts records after a preview. Existing instructions remain authoritative. [Setup](SETUP.md) covers alternatives and upgrades.
+Directory is the primary [installation channel](https://chatgpt.com/plugins/plugins_6aa793523ba481918ea921c5438d98c9). This guide describes 3.0.0 source; verify the actual channel and installed version separately. Connecting a repository creates or adopts records after a preview. Existing instructions remain authoritative. [Setup](SETUP.md) covers alternatives and upgrades.
 
-## ChatGPT is the companion surface
+## Two chats can work in the same checkout
 
-ChatGPT uses supplied files and bundles, without live repository access from installation. Check actual returned file bytes before applying them. Codex works directly with the repository and its current Git state.
-
-If ChatGPT can read the files but cannot run the helper, it can explain the recorded state while leaving integrity and freshness unverified. It preserves the files and pending acceptance, reports the missing execution and does not invent successful checks or a validated download. A user prohibition on execution follows the same read-only route. An older selected helper uses its supported checks without being silently replaced. See the capability routes in [Reference](REFERENCE.md#interfaces).
-
-Generic file tools may still produce a transport copy with matching bytes and hashes. That is useful for moving the records, but it does not prove Project OS validation ran. A supplied skill copy and a working returned ZIP also do not prove that an installed plugin was discovered or that account Memory was isolated.
-
-<a id="what-the-helper-can-and-cannot-do"></a>
+A brief gives Codex a fingerprint of the records it read. A short checkpoint uses that fingerprint when saving. If a second chat changed a decision in the meantime, the first write stops. Codex reads what changed and reconciles both outcomes. An already stale receipt remains visible for diagnosis.
 
 ## Safety boundary
 

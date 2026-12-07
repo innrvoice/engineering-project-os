@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Sequence
 
 
-VERSION = "2.3.0"
+VERSION = "3.0.0"
 SCHEMA_VERSION = 5
 PROGRAM_RELATIVE_PATH = ".agents/PROGRAM.md"
 PACK_NAMES = ("service", "web", "mobile", "data", "delivery")
@@ -1104,6 +1104,9 @@ def execute_sync_transaction(
 
     try:
         try:
+            # Serialize cooperating writers on the stable directory inode across check, replace and verification.
+            import fcntl
+            fcntl.flock(fs.directories[root], fcntl.LOCK_EX)
             # Open existing parents before applying anything, pinning their identities.
             for path, _ in creates:
                 try:
@@ -1221,9 +1224,8 @@ def execute_sync_transaction(
 
 
 WORKFLOW_WRITEBACK_ROUTE = (
-    "Read `.agents/WORKFLOW.md` for every engineering task, including bounded bug fixes. "
-    "Record reproduced defects, save a current checkpoint and pass `checkpoint --check` "
-    "before the final response. Current user and repository instructions take precedence."
+    "Read `.agents/WORKFLOW.md` for engineering tasks. On recovery use the selected helper's "
+    "`brief --target <repository> --json`. Record reproduced defects and save the verified outcome with its current base."
 )
 
 
@@ -1242,11 +1244,16 @@ def with_workflow_writeback_route(text: str) -> str:
         "writeback and verification under WORKFLOW's capability route. Recovery reads the "
         "saved files and verifies checkpoint freshness before relying on STATE as current."
     )
-    if WORKFLOW_WRITEBACK_ROUTE in text or (
-        ".agents/WORKFLOW.md" in text
-        and any(route in text for route in (template_route, capability_template_route))
-    ):
+    previous_route = (
+        "Read `.agents/WORKFLOW.md` for every engineering task, including bounded bug fixes. "
+        "Record reproduced defects, save a current checkpoint and pass `checkpoint --check` "
+        "before the final response. Current user and repository instructions take precedence."
+    )
+    if WORKFLOW_WRITEBACK_ROUTE in text:
         return text
+    for published in (previous_route, template_route, capability_template_route):
+        if published in text.splitlines():
+            return re.sub(r"^" + re.escape(published) + r"(?=\r?$)", WORKFLOW_WRITEBACK_ROUTE, text, flags=re.MULTILINE)
     separator = "" if text.endswith("\n\n") else "\n" if text.endswith("\n") else "\n\n"
     return text + separator + WORKFLOW_WRITEBACK_ROUTE + "\n"
 
@@ -3307,7 +3314,7 @@ def plan_status(root: Path, plan_id: str | None, as_json: bool, require_ready: b
     return 1 if report["errors"] or require_ready and not report["ready"] else 0
 
 
-def complete_plan(root: Path, plan_id: str, checkpoint: Path, dry_run: bool) -> int:
+def complete_plan(root: Path, plan_id: str, checkpoint: Path, dry_run: bool, expected_base: str | None = None) -> int:
     root = root.resolve()
     if check_project(root) != 0:
         raise ProjectOSError("Plan complete requires a clean structural check")
@@ -3351,7 +3358,10 @@ def complete_plan(root: Path, plan_id: str, checkpoint: Path, dry_run: bool) -> 
     assert state_path is not None and index_path is not None
     state_bytes, _ = read_regular_at_path(state_path)
     state_digest = hashlib.sha256(state_bytes).hexdigest()
-    snapshots[state_path] = state_digest
+    retain_snapshot(snapshots, state_path, state_digest)
+    if expected_base is not None:
+        owners = checkpoint_record_inputs(root, system, index, snapshots)
+        handoff_base(root, system, owners, state_digest, snapshots, expected_base)
     draft_identity = (draft_details.st_dev, draft_details.st_ino)
     if checkpoint == state_path or checkpoint == index_path or checkpoint in snapshots or any(
         (path.stat().st_dev, path.stat().st_ino) == draft_identity for path in snapshots
@@ -3428,6 +3438,26 @@ def checkpoint_record_inputs(
     return records
 
 
+def handoff_base(
+    root: Path, system: dict[str, Any], owners: dict[Path, str], state_digest: str,
+    snapshots: dict[Path, str], expected: str | None = None,
+) -> str:
+    """Bind the bytes used for a new decision independently of the old receipt."""
+    context = safe_relative(root, system["paths"]["context"])
+    state = safe_relative(root, system["paths"]["state"])
+    assert context is not None and state is not None
+    reject_symlink_path(root, context)
+    content, _ = read_regular_at_path(context)
+    context_digest = hashlib.sha256(content).hexdigest()
+    inputs = {**owners, context: context_digest, state: state_digest}
+    for path, digest in inputs.items():
+        retain_snapshot(snapshots, path, digest)
+    token = record_hash({path.relative_to(root).as_posix(): digest for path, digest in inputs.items()})
+    if expected is not None and expected != token:
+        raise ProjectOSError("Handoff base changed. Read brief and the changed records, then reconcile your result before saving.")
+    return token
+
+
 def checkpoint_inputs(root: Path) -> tuple[dict[str, Any], dict[str, Any], dict[Path, str]]:
     """Snapshot record owners; this is content identity, not acceptance evidence."""
     output = io.StringIO()
@@ -3502,6 +3532,28 @@ def render_checkpoint(
     return written, receipt
 
 
+def verified_checkpoint_body(
+    root: Path, content: bytes, index: dict[str, Any], owners: dict[Path, str],
+) -> tuple[str, dict[str, Any]]:
+    text = content.decode("utf-8")
+    if len(text.splitlines()) > 80:
+        raise ProjectOSError("Checkpoint exceeds 80 lines")
+    matches = list(re.finditer(r"^" + re.escape(CHECKPOINT_RECEIPT_PREFIX) + r"(.+) -->\n?\Z", text, re.MULTILINE))
+    if len(matches) != 1 or text.count(CHECKPOINT_RECEIPT_PREFIX) != 1:
+        raise ProjectOSError("Checkpoint has no unique helper receipt; write a current checkpoint")
+    body = text[:matches[0].start()].removesuffix("\n")
+    receipt = json.loads(matches[0][1])
+    if not isinstance(receipt, dict):
+        raise ProjectOSError("Checkpoint receipt must contain an object")
+    completed_plan = receipt.get("completed_plan")
+    if completed_plan is not None and not isinstance(completed_plan, str):
+        raise ProjectOSError("Checkpoint completed_plan must be a plan ID")
+    validate_checkpoint_body(body, index, completed_plan=completed_plan)
+    if receipt != checkpoint_receipt(root, body, owners, completed_plan=completed_plan):
+        raise ProjectOSError("Checkpoint receipt is stale or changed; reconcile the current record owners")
+    return body, receipt
+
+
 def checkpoint_report(root: Path) -> dict[str, Any]:
     root = root.resolve()
     report: dict[str, Any] = {"checkpoint": "STALE", "errors": []}
@@ -3511,22 +3563,7 @@ def checkpoint_report(root: Path) -> dict[str, Any]:
         assert state_path is not None
         reject_symlink_path(root, state_path)
         content, _ = read_regular_at_path(state_path)
-        text = content.decode("utf-8")
-        if len(text.splitlines()) > 80:
-            raise ProjectOSError("Checkpoint exceeds 80 lines")
-        matches = list(re.finditer(r"^" + re.escape(CHECKPOINT_RECEIPT_PREFIX) + r"(.+) -->\n?\Z", text, re.MULTILINE))
-        if len(matches) != 1 or text.count(CHECKPOINT_RECEIPT_PREFIX) != 1:
-            raise ProjectOSError("Checkpoint has no unique helper receipt; write a current checkpoint")
-        body = text[:matches[0].start()].removesuffix("\n")
-        receipt = json.loads(matches[0][1])
-        if not isinstance(receipt, dict):
-            raise ProjectOSError("Checkpoint receipt must contain an object")
-        completed_plan = receipt.get("completed_plan")
-        if completed_plan is not None and not isinstance(completed_plan, str):
-            raise ProjectOSError("Checkpoint completed_plan must be a plan ID")
-        validate_checkpoint_body(body, index, completed_plan=completed_plan)
-        if receipt != checkpoint_receipt(root, body, snapshots, completed_plan=completed_plan):
-            raise ProjectOSError("Checkpoint receipt is stale or changed; reconcile the current record owners")
+        _, receipt = verified_checkpoint_body(root, content, index, snapshots)
         for path, digest in {**snapshots, state_path: hashlib.sha256(content).hexdigest()}.items():
             reject_symlink_path(root, path)
             current, _ = read_regular_at_path(path)
@@ -3558,7 +3595,7 @@ def brief_report(root: Path) -> dict[str, Any]:
         "structure": "FAIL", "checkpoint": {"status": "UNAVAILABLE", "errors": []},
         "records_available": False, "mode": None, "execution_state": None, "active_plan": None,
         "unresolved_requests": [], "other_plans": [], "counts": {},
-        "record_paths": {}, "read_next": [".agents/SYSTEM.json"],
+        "record_paths": {}, "read_next": [".agents/SYSTEM.json"], "base": None,
     }
     try:
         # Bind the manifest before validation so a changed owner map cannot be
@@ -3597,6 +3634,8 @@ def brief_report(root: Path) -> dict[str, Any]:
         reject_symlink_path(root, state)
         state_bytes, _ = read_regular_at_path(state)
         retain_snapshot(snapshots, state, hashlib.sha256(state_bytes).hexdigest())
+        owners = checkpoint_record_inputs(root, system, index, snapshots)
+        base = handoff_base(root, system, owners, snapshots[state], snapshots)
         checkpoint = checkpoint_report(root)
         if checkpoint["checkpoint"] == "CURRENT":
             for item in checkpoint["receipt"]["inputs"]:
@@ -3624,6 +3663,8 @@ def brief_report(root: Path) -> dict[str, Any]:
                 "gate_counts": {value: sum(gate["status"] == value for gate in gates)
                                 for value in ("pending", "verified", "not_applicable")},
             }
+            if status["errors"]:
+                base = None
             report["errors"].extend(status["errors"])
             read_next.extend(active[key] for key in ("path", "contract_path") if active.get(key))
         unresolved = [request for request in requests if request["status"] not in ("implemented", "withdrawn")]
@@ -3640,6 +3681,7 @@ def brief_report(root: Path) -> dict[str, Any]:
             other_plans=[{key: plan.get(key) for key in ("id", "status", "outcome", "path", "contract_path")}
                          for plan in other],
             counts={"plans": len(plans), "requests": len(requests), "unresolved_requests": len(unresolved)},
+            base=base,
             record_paths=record_paths,
             read_next=list(dict.fromkeys(read_next)),
         )
@@ -3674,14 +3716,7 @@ def project_brief(root: Path, as_json: bool = False) -> int:
     return 0 if report["integrity"] == "PASS" else 1
 
 
-def write_checkpoint(root: Path, draft_path: Path, dry_run: bool) -> int:
-    root = root.resolve()
-    system, index, snapshots = checkpoint_inputs(root)
-    state_path = safe_relative(root, system["paths"]["state"])
-    assert state_path is not None
-    reject_symlink_path(root, state_path)
-    state_bytes, _ = read_regular_at_path(state_path)
-    state_digest = hashlib.sha256(state_bytes).hexdigest()
+def read_checkpoint_draft(root: Path, draft_path: Path, owners: Iterable[Path]) -> tuple[str, Callable[[], None]]:
     draft_path = draft_path.absolute()
     if draft_path.is_relative_to(root):
         reject_symlink_path(root, draft_path)
@@ -3692,7 +3727,7 @@ def write_checkpoint(root: Path, draft_path: Path, dry_run: bool) -> int:
     content, details = read_regular_at_path(draft_path)
     draft_digest = hashlib.sha256(content).hexdigest()
     draft_identity = (details.st_dev, details.st_ino)
-    for path in [state_path, *snapshots]:
+    for path in owners:
         owner_details = path.stat()
         if draft_identity == (owner_details.st_dev, owner_details.st_ino):
             raise ProjectOSError("Checkpoint draft must be separate from Project OS record owners")
@@ -3700,15 +3735,6 @@ def write_checkpoint(root: Path, draft_path: Path, dry_run: bool) -> int:
         body = content.decode("utf-8").rstrip("\n") + "\n"
     except UnicodeError as error:
         raise ProjectOSError("Checkpoint must be UTF-8") from error
-    validate_checkpoint_body(body, index)
-    written, receipt = render_checkpoint(root, body, snapshots)
-    replacements = [(state_path, written, state_digest)]
-    print(json.dumps({"checkpoint": body, "receipt": receipt}, indent=2, ensure_ascii=False))
-    print_transaction_preview(root, [], replacements)
-    if dry_run:
-        print("dry-run: no files written")
-        return 0
-
     def verify_draft() -> None:
         reject_symlink_path(Path(draft_path.anchor), draft_path)
         current, current_details = read_regular_at_path(draft_path)
@@ -3717,13 +3743,93 @@ def write_checkpoint(root: Path, draft_path: Path, dry_run: bool) -> int:
         ) != draft_identity:
             raise ProjectOSError("Checkpoint draft changed during operation")
 
-    def validate_write() -> None:
-        require_passing_check(root, "Checkpoint")
-        verify_draft()
+    return body, verify_draft
 
-    verify_draft()
+
+def short_checkpoint(root: Path, system: dict[str, Any], index: dict[str, Any], fields: Any,
+                     previous: bytes, snapshots: dict[Path, str]) -> str:
+    keys = ("outcome", "verified", "remaining", "next_action")
+    if not isinstance(fields, dict) or set(fields) != set(keys):
+        raise ProjectOSError("Checkpoint input requires outcome, verified, remaining and next_action")
+    for key in keys:
+        value = fields[key]
+        if not isinstance(value, str) or not value.strip() or len(value.splitlines()) != 1 or value != value.strip():
+            raise ProjectOSError(f"Checkpoint {key} must be one non-empty, trimmed line")
+    active = next((plan for plan in index["plans"] if plan["status"] == "active"), None)
+    remaining, next_action = fields["remaining"], fields["next_action"]
+    if active:
+        status = plan_status_report(root, active["id"], snapshots)
+        if status["errors"]:
+            raise ProjectOSError("Invalid active plan: " + "; ".join(status["errors"]))
+        blockers = [" ".join(item.split()) for item in status["blockers"]]
+        pending = [" ".join(gate["next_action"].split()) for gate in status["gates"] if gate["status"] == "pending"]
+        remaining = " ".join(blockers) or f"Plan {active['id']} is eligible for guarded completion."
+        next_action = remaining
+        if pending:
+            last = re.search(r"^Next action: (.+)$", previous.decode("utf-8"), re.MULTILINE)
+            next_action = last[1] if last and last[1] in pending else pending[0]
+    elif system.get("active_program"):
+        program = system["active_program"]["id"]
+        remaining = f"Program {program} is active. Its contract owns the remaining phases and exit conditions."
+        next_action = f"Review the current phase in {system['paths']['program']}."
+    local_note = ""
+    if (remaining, next_action) != (fields["remaining"], fields["next_action"]):
+        local_note = f"Task follow-up: {fields['remaining']} Next: {fields['next_action']}\n"
+    return (
+        f"# Current checkpoint\n\nUpdated: {date.today().isoformat()}.\n"
+        f"Execution state: {index['execution_state']}.\nActive plan: {active['id'] if active else 'none'}.\n"
+        f"Outcome: {fields['outcome']}\nVerified: {fields['verified']}\n{local_note}"
+        f"Remaining: {remaining}\nNext action: {next_action}\n"
+    )
+
+
+def write_checkpoint(
+    root: Path, draft_path: Path | None, dry_run: bool, *, expected_base: str | None = None,
+    fields: Any = None, as_json: bool = False,
+) -> int:
+    root = root.resolve()
+    system, index, owners = checkpoint_inputs(root)
+    state_path = safe_relative(root, system["paths"]["state"])
+    assert state_path is not None
+    reject_symlink_path(root, state_path)
+    state_bytes, _ = read_regular_at_path(state_path)
+    state_digest = hashlib.sha256(state_bytes).hexdigest()
+    snapshots = {**owners, state_path: state_digest}
+    if expected_base is not None:
+        handoff_base(root, system, owners, state_digest, snapshots, expected_base)
+    verify_draft = None
+    if draft_path is None:
+        if expected_base is None:
+            raise ProjectOSError("Checkpoint input requires --expect-base from brief")
+        body = short_checkpoint(root, system, index, fields, state_bytes, snapshots)
+    else:
+        body, verify_draft = read_checkpoint_draft(root, draft_path, snapshots)
+    validate_checkpoint_body(body, index)
+    written, receipt = render_checkpoint(root, body, owners)
+    replacements = [(state_path, written, state_digest)]
+    if not as_json:
+        print(json.dumps({"checkpoint": body, "receipt": receipt}, indent=2, ensure_ascii=False))
+        print_transaction_preview(root, [], replacements)
+    if dry_run:
+        print(json.dumps({"checkpoint": "PREVIEW", "body": body}) if as_json else "dry-run: no files written")
+        return 0
+
+    def validate_write() -> None:
+        with contextlib.redirect_stdout(io.StringIO()) if as_json else contextlib.nullcontext():
+            require_passing_check(root, "Checkpoint")
+        if verify_draft is not None:
+            verify_draft()
+        if expected_base is not None:
+            checked = checkpoint_report(root)
+            if checked["checkpoint"] != "CURRENT":
+                raise ProjectOSError("Saved checkpoint failed verification: " + "; ".join(checked["errors"]))
+
+    if verify_draft is not None:
+        verify_draft()
     execute_sync_transaction(root, [], replacements, after_write=validate_write,
-                             preconditions={**snapshots, state_path: state_digest})
+                             preconditions=snapshots)
+    if as_json:
+        print(json.dumps({"checkpoint": "CURRENT", "path": system["paths"]["state"]}))
     return 0
 
 
@@ -5747,6 +5853,33 @@ def release_order(value: Any) -> tuple[Any, ...]:
     )
 
 
+def migrated_checkpoint(
+    root: Path, system: dict[str, Any], updates: dict[Path, str], snapshots: dict[Path, str],
+) -> tuple[Path, str, str] | None:
+    """Carry a verified schema-5 handoff across a release-only owner change."""
+    index_path = safe_relative(root, system["paths"]["plans"])
+    state_path = safe_relative(root, system["paths"]["state"])
+    assert index_path is not None and state_path is not None
+    index, digest = load_json_snapshot(index_path)
+    retain_snapshot(snapshots, index_path, digest)
+    owners = checkpoint_record_inputs(root, system, index, snapshots)
+    if state_path in updates or not updates.keys() & owners.keys():
+        return None
+    reject_symlink_path(root, state_path)
+    content, _ = read_regular_at_path(state_path)
+    state_digest = hashlib.sha256(content).hexdigest()
+    retain_snapshot(snapshots, state_path, state_digest)
+    try:
+        body, old_receipt = verified_checkpoint_body(root, content, index, owners)
+    except (ProjectOSError, ValueError, UnicodeError):
+        print("checkpoint: existing handoff requires reconciliation; its original bytes are preserved")
+        return None
+    for path in owners.keys() & updates.keys():
+        owners[path] = hashlib.sha256(updates[path].encode("utf-8")).hexdigest()
+    updated, _ = render_checkpoint(root, body, owners, completed_plan=old_receipt.get("completed_plan"))
+    return state_path, updated, state_digest
+
+
 def upgrade_project(
     root: Path,
     legacy_program_state: str | None,
@@ -5957,10 +6090,21 @@ def upgrade_project(
     serialized_system = json.dumps(next_system, indent=2, ensure_ascii=False) + "\n"
     if hashlib.sha256(serialized_system.encode("utf-8")).hexdigest() != original_digest:
         replacements.append((system_path, serialized_system, original_digest))
+    refresh_handoff = schema == SCHEMA_VERSION and original_system.get("project_os_version") == "2.3.0"
+    updates = {path: content for path, content, _ in replacements}
+    handoff = migrated_checkpoint(root, original_system, updates, snapshots) if refresh_handoff else None
+    changed_paths = {path for path, *_ in [*creates, *replacements, *deletions]}
+    if handoff:
+        changed_paths.add(handoff[0])
     proof_creates, proof_replacements = plan_finding_proof_migration(
-        root, original_system, snapshots, finding_proof_review,
-        {path for path, *_ in [*creates, *replacements, *deletions]},
+        root, original_system, snapshots, finding_proof_review, changed_paths,
     )
+    if handoff:
+        if proof_replacements:
+            updates.update((path, content) for path, content, _ in proof_replacements)
+            handoff = migrated_checkpoint(root, original_system, updates, snapshots)
+            assert handoff is not None
+        replacements.append(handoff)
     creates.extend(proof_creates)
     replacements.extend(proof_replacements)
 
@@ -5975,12 +6119,18 @@ def upgrade_project(
     if dry_run:
         print("dry-run: no files written")
         return 0
+
+    def verify_upgrade() -> None:
+        require_passing_check(root, "Upgrade")
+        if handoff and checkpoint_report(root)["checkpoint"] != "CURRENT":
+            raise ProjectOSError("Upgrade could not preserve the current checkpoint")
+
     execute_sync_transaction(
         root,
         creates,
         replacements,
         deletions,
-        after_write=lambda: require_passing_check(root, "Upgrade"),
+        after_write=verify_upgrade,
         preconditions=snapshots,
     )
     return 0
@@ -6445,7 +6595,9 @@ def build_parser() -> argparse.ArgumentParser:
     checkpoint_parser.add_argument("--target", required=True, type=Path)
     checkpoint_mode = checkpoint_parser.add_mutually_exclusive_group(required=True)
     checkpoint_mode.add_argument("--draft", type=Path)
+    checkpoint_mode.add_argument("--input", choices=["-"], help="Read four handoff fields as JSON from stdin")
     checkpoint_mode.add_argument("--check", action="store_true")
+    checkpoint_parser.add_argument("--expect-base", help="Require the record version returned by brief --json")
     checkpoint_parser.add_argument("--dry-run", action="store_true")
     checkpoint_parser.add_argument("--json", action="store_true")
 
@@ -6468,6 +6620,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan_complete_parser.add_argument("--target", required=True, type=Path)
     plan_complete_parser.add_argument("--id", required=True)
     plan_complete_parser.add_argument("--checkpoint", required=True, type=Path)
+    plan_complete_parser.add_argument("--expect-base", help="Require the record version returned by brief --json")
     plan_complete_parser.add_argument("--dry-run", action="store_true")
 
     detect_parser = subparsers.add_parser("detect", help="Inspect toolchain and capability signals")
@@ -6625,15 +6778,24 @@ def main() -> int:
         if args.command == "plan":
             if args.plan_command == "status":
                 return plan_status(args.target, args.id, args.json, args.require_ready)
-            return complete_plan(args.target, args.id, args.checkpoint, args.dry_run)
+            return complete_plan(args.target, args.id, args.checkpoint, args.dry_run, args.expect_base)
         if args.command == "checkpoint":
             if args.check:
+                if args.expect_base is not None:
+                    raise ProjectOSError("checkpoint --check does not accept --expect-base")
                 if args.dry_run:
                     raise ProjectOSError("checkpoint --check does not accept --dry-run")
                 return checkpoint_check(args.target, args.json)
-            if args.json:
-                raise ProjectOSError("checkpoint --json requires --check")
-            return write_checkpoint(args.target, args.draft, args.dry_run)
+            if args.input:
+                try:
+                    fields = json.load(sys.stdin)
+                except (ValueError, UnicodeError) as error:
+                    raise ProjectOSError("Checkpoint input must be UTF-8 JSON") from error
+                return write_checkpoint(args.target, None, args.dry_run, fields=fields,
+                                        expected_base=args.expect_base, as_json=args.json)
+            if args.json and args.expect_base is None:
+                raise ProjectOSError("checkpoint --json requires --check or --expect-base")
+            return write_checkpoint(args.target, args.draft, args.dry_run, expected_base=args.expect_base, as_json=args.json)
         if args.command == "detect":
             print(json.dumps(detect_repository(args.target), indent=2, ensure_ascii=False))
             return 0

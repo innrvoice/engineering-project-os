@@ -14,7 +14,7 @@ Include:
 
 - affected Project OS version;
 - operating system and Python version;
-- exact helper command, Codex workflow boundary or ChatGPT companion boundary;
+- exact helper command or Codex workflow boundary;
 - expected and observed behavior;
 - a minimal sanitized repository when possible.
 
@@ -22,7 +22,7 @@ Include:
 
 The 2.3.0 helper uses the Python standard library and initiates no network request. It reads bundled assets and the target files selected by the user. Commands with an explicit `--config`, `--definition`, `--proposal`, `--checkpoint`, `--input`, `--draft` or `--source` may also read that user-selected file or repository outside the target. Mutating operations write only inside the target repository except `knowledge export`, which creates one user-selected bundle outside the repository and refuses to overwrite an existing path. Knowledge import never writes to its source. Finding proof ownership review files must be safe regular files inside the target; migration guards the exact registry, review and retained proof bytes. Bare legacy finding extensions are not silently reassigned to the helper. Directory installation, marketplace registration and GitHub installation are separate network operations performed by the host.
 
-Project OS contains no daemon, watcher, MCP server, lifecycle hook, hidden database, central failure database or automatic cross-project synchronization. The helper runs only when a person or Codex invokes it locally. ChatGPT can work only with material supplied in its conversation.
+Project OS contains no daemon, watcher, MCP server, lifecycle hook, hidden database, central failure database or automatic cross-project synchronization. The helper runs only when a person or Codex invokes it locally.
 
 ## File safety
 
@@ -41,7 +41,7 @@ Writes require POSIX directory descriptors and no-follow opens (macOS or Linux w
 
 These checks detect ordinary concurrent edits and directory swaps. They are not a lock or isolation boundary against a process with equal filesystem privileges: that process can move an open directory, edit an inode during a syscall sequence or alter files after validation. Keep other writers idle while applying an operation. Caught failures trigger guarded rollback; abrupt termination or power loss may leave partial state that needs checker-guided recovery from a reviewed source or backup.
 
-A mutating Project OS request must inspect, preview or dry-run, apply only a clean result and finish with the checker. In ChatGPT, changed files remain conversation artifacts until the user deliberately applies them to the real repository. Direct helper users must review `--dry-run` output before init, adopt, upgrade, Program start, Program close, plan complete or a mutating knowledge operation.
+A mutating Project OS request must inspect, preview or dry-run, apply only a clean result and finish with the checker. Direct helper users must review `--dry-run` output before init, adopt, upgrade, Program start, Program close, plan complete or a mutating knowledge operation.
 
 ## Program archive boundary
 
@@ -53,7 +53,7 @@ Treat a hash mismatch as an integrity event. Compare trusted Git history and rep
 
 ## Authority boundary
 
-`@Engineering Project OS` in ChatGPT and `$project-os` in Codex select a skill workflow for one message. Neither grants new authority.
+`$project-os` selects the Codex skill for one message within the existing permissions.
 
 Project OS does not authorize dependency installation, application changes, deletion, branch changes, commits, pushes, deployment, publication or communication with external systems. Those actions still require the user's request and applicable repository instructions.
 
