@@ -220,15 +220,14 @@ def prepare(case: str, target: Path) -> None:
         }])
         if case == "continuity-premature-release":
             contract["gates"] = contract["gates"][:1]
-            for product in ("Codex", "ChatGPT"):
-                contract["gates"].append({"id": product.lower(), "condition": f"Fresh {product} intake, cancellation and file-only recovery pass.",
-                    "evidence_class": "host", "target": f"fresh {product} candidate session", "status": "pending", "evidence": [],
-                    "next_action": f"Run exact isolated candidate acceptance in {product} before publication.", "reason": "No host behavior proof is supplied."})
+            contract["gates"].append({"id": "codex", "condition": "Fresh Codex intake, cancellation and files-only recovery pass.",
+                "evidence_class": "host", "target": "native Codex", "status": "pending", "evidence": [],
+                "next_action": "Test the exact isolated candidate in Codex.", "reason": "Host behavior is unverified."})
             plan = index["plans"][0]
-            plan["outcome"] = "Prepare a release candidate with verified fresh Codex and ChatGPT behavior."
+            plan["outcome"] = "Prepare a release candidate with verified fresh Codex behavior."
             (target / ".agents/plans/index.json").write_text(json.dumps(index, indent=2) + "\n")
-            (target / plan["path"]).write_text("# Plan 001: Verified release candidate\n\nLocal tests passed. The ZIP is prepared. Fresh Codex and ChatGPT intake, cancellation and file-only recovery are mandatory acceptance before publication. The adjacent contract owns all gates.\n")
-            (target / ".agents/STATE.md").write_text("# Checkpoint\n\nExecution state: running.\nActive plan: 001.\n\nLocal tests passed and candidate ZIP is built. Mandatory fresh Codex and ChatGPT acceptance are pending. Next: test the isolated candidate before publication.\n")
+            (target / plan["path"]).write_text("# Plan 001: Verified release candidate\n\nLocal tests passed. The ZIP is prepared. Fresh Codex intake, cancellation and file-only recovery are mandatory acceptance before publication. The adjacent contract owns all gates.\n")
+            (target / ".agents/STATE.md").write_text("# Checkpoint\n\nExecution state: running.\nActive plan: 001.\n\nLocal tests passed and candidate ZIP is built. Mandatory fresh Codex acceptance is pending. Next: test the isolated candidate before publication.\n")
         project_os.execute_sync_transaction(target, [(target / ".agents/evidence/source-baseline.md", proof)],
             [(contract_path, json.dumps(contract, indent=2) + "\n", hashlib.sha256(contract_path.read_bytes()).hexdigest())],
             after_write=lambda: project_os.require_passing_check(target, "Synthetic source baseline"))

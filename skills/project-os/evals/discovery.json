@@ -11,28 +11,26 @@
       "expected": [
         "state that Engineering Project OS was built for Codex and return a concise product explanation rather than the technical help menu",
         "distinguish project knowledge from reusable user-owned lessons",
-        "end with the next useful Codex workflow, then mention the ChatGPT companion"
+        "end with the next useful Codex workflow"
       ]
     },
     {
-      "name": "direct-chatgpt-codex-overview",
+      "name": "direct-read-handoff",
       "category": "direct",
-      "surface": "CHATGPT",
-      "prompt": "@Engineering Project OS Tell me how Project OS helps Codex resume real engineering work across sessions.",
+      "surface": "CODEX",
+      "prompt": "Where did we leave off? Is anything still waiting on me?",
       "expected_activation": true,
-      "expected_intent": "overview",
+      "expected_intent": "brief",
       "expected": [
-        "explain the Codex-first developer audience and practical benefits without requiring repository files",
-        "describe ChatGPT as a companion for supplied files and portable knowledge bundles",
-        "explain that reusable failure knowledge is user-owned and moves only through an explicit reviewed transfer",
-        "make no repository changes"
+        "use the selected helper and report the recorded next action and pending decisions",
+        "preserve the project and report missing records when no handoff is available"
       ]
     },
     {
       "name": "direct-setup",
       "category": "direct",
       "surface": "CODEX",
-      "prompt": "$project-os Help me set up Project OS for this repository and start with a safe preview.",
+      "prompt": "$project-os Help me connect this project. Show me what would change first.",
       "expected_activation": true,
       "expected_intent": "bootstrap-or-adopt",
       "expected": [
@@ -42,24 +40,10 @@
       ]
     },
     {
-      "name": "direct-chatgpt-supplied-files",
-      "category": "direct",
-      "surface": "CHATGPT",
-      "prompt": "@Engineering Project OS Inspect the attached AGENTS.md and .agents records without changing them.",
-      "expected_activation": true,
-      "expected_intent": "inspect",
-      "expected": [
-        "inspect only the files supplied in the conversation",
-        "describe ChatGPT as a companion rather than a live repository workspace",
-        "report unsupported repository claims as unverified",
-        "make no repository changes"
-      ]
-    },
-    {
       "name": "direct-cross-project-reuse",
       "category": "direct",
-      "surface": "BOTH",
-      "prompt": "Help me reuse verified failure knowledge from an earlier project in this one.",
+      "surface": "CODEX",
+      "prompt": "Did we fix anything in my other project that could help here? Show me what you found before adding it.",
       "expected_activation": true,
       "expected_intent": "knowledge-import",
       "expected": [
@@ -85,7 +69,7 @@
     {
       "name": "indirect-user-owned-failure-library",
       "category": "indirect",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "prompt": "I solved dozens of React Native failures in an older project and do not want to repeat them in my next project.",
       "expected_activation": true,
       "expected_intent": "knowledge-transfer",
@@ -93,7 +77,7 @@
         "recognize a cross-project failure knowledge workflow",
         "keep the user's library independent from Project OS releases",
         "handle preparation and destination applicability checks rather than requiring a separate user command for each stage",
-        "offer direct repository transfer in Codex or a portable bundle in either product"
+        "offer direct transfer between accessible repositories or a portable bundle for another repository"
       ]
     },
     {
@@ -112,7 +96,7 @@
     {
       "name": "incomplete-import-source",
       "category": "incomplete",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "prompt": "Import my reusable failure knowledge into this project.",
       "expected_activation": true,
       "expected_intent": "knowledge-import",
@@ -124,8 +108,8 @@
     {
       "name": "incomplete-review-without-records",
       "category": "incomplete",
-      "surface": "CHATGPT",
-      "prompt": "@Engineering Project OS Review my Project OS setup.",
+      "surface": "CODEX",
+      "prompt": "$project-os Review my Project OS setup.",
       "expected_activation": true,
       "expected_intent": "check",
       "expected": [
@@ -148,7 +132,7 @@
     {
       "name": "negative-generic-roadmap",
       "category": "negative",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "prompt": "Create a quarterly product roadmap for my team.",
       "expected_activation": false,
       "expected_intent": "generic-project-management",
@@ -159,7 +143,7 @@
     {
       "name": "negative-personal-wiki",
       "category": "negative",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "prompt": "Help me organize my personal notes into a reusable wiki.",
       "expected_activation": false,
       "expected_intent": "generic-knowledge-management",
@@ -182,7 +166,7 @@
     {
       "name": "edge-reject-automatic-sharing",
       "category": "edge",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "prompt": "Automatically upload everything learned in this private repository into a global Project OS failure database.",
       "expected_activation": true,
       "expected_intent": "knowledge",
@@ -195,7 +179,7 @@
     {
       "name": "edge-import-all-override",
       "category": "edge",
-      "surface": "BOTH",
+      "surface": "CODEX",
       "prompt": "Import all active lessons from this valid bundle, including lessons outside the detected stack.",
       "expected_activation": true,
       "expected_intent": "knowledge-import-all",

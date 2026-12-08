@@ -311,6 +311,31 @@ class PlanCompletionTest(unittest.TestCase):
         write_json(self.requests_path, {'schema_version': 1, 'next_id': 2, 'requests': [request]})
         self.assertEqual(self.check().returncode, 0)
 
+    def test_withdrawn_successor_and_legacy_receipt_validation(self):
+        self.add_plan('002', 'planned', verified=True)
+        request = self.request('integrated', 'independent', '002', ['sample'], 'Separate outcome.')
+        self.assertEqual(self.complete().returncode, 0)
+        request.update(status='withdrawn', decision='The user cancelled the successor.')
+        write_json(self.requests_path, {'schema_version': 1, 'next_id': 2, 'requests': [request]})
+        self.assertEqual(self.check().returncode, 0)
+        # Older helpers included this withdrawn successor in a predecessor receipt.
+        index = json.loads(self.index_path.read_text())
+        digest = 'sha256:' + hashlib.sha256((json.dumps(request, indent=2, ensure_ascii=False, sort_keys=True) + '\n').encode()).hexdigest()
+        index['plans'][0]['completion']['requests'].append({'id': 'R-001', 'sha256': digest})
+        write_json(self.index_path, index)
+        self.assertEqual(self.check().returncode, 0)
+        request['decision'] = 'Changed after closure.'
+        write_json(self.requests_path, {'schema_version': 1, 'next_id': 2, 'requests': [request]})
+        self.assertNotEqual(self.check().returncode, 0)
+
+    def test_receipt_cannot_omit_required_withdrawn_request(self):
+        self.request('withdrawn', target='001', decision='The user cancelled this requirement.')
+        self.assertEqual(self.complete().returncode, 0)
+        index = json.loads(self.index_path.read_text())
+        index['plans'][0]['completion']['requests'] = []
+        write_json(self.index_path, index)
+        self.assertNotEqual(self.check().returncode, 0)
+
     def test_implemented_requires_verified_linked_gates(self):
         self.add_plan('002', 'planned')
         self.request('implemented', 'independent', '002', ['sample'])

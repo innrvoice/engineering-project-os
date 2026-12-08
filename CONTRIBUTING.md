@@ -1,11 +1,11 @@
 # Contributing
 
-Contributions are welcome when they make work easier to resume, lessons safer to reuse or repository changes easier to trust. This page is for people changing the plugin. To use it in a project, start with [Setup](docs/SETUP.md) and [everyday usage](docs/USAGE.md).
+If you're changing the plugin, the checks below run against a fresh clone. You can try a change without installing it over the copy you use for your own work. To use the released plugin in a project, see [Setup](docs/SETUP.md) and [everyday usage](docs/USAGE.md).
 
 ## Development setup
 
 1. Fork and clone the repository.
-2. Use Python 3.9 or newer on macOS or Linux. Runtime dependencies are not required.
+2. Use Python 3.9 or newer on macOS or Linux. The helper uses the Python standard library.
 3. Create a focused branch for one observable outcome.
 4. Preserve unrelated worktree changes.
 5. Run the complete checks before opening a pull request.
@@ -81,7 +81,7 @@ This keeps an unfinished candidate from silently changing the rules used to deve
 
 ## Documentation and skill rules
 
-- Explain whether a request belongs in Codex chat, Terminal or the ChatGPT companion.
+- Explain whether a request belongs in Codex chat or Terminal.
 - Keep each Markdown prose paragraph and each list item on one physical line. Do not hard-wrap prose. Preserve separate lines only for headings, tables, code fences and intentional nested blocks.
 - Start reader guides with the person's task and an ordinary request. Explain what Codex will do, what it saves and when a human decision is needed. Link parameters and individual operations to [Reference](docs/REFERENCE.md).
 - `$project-os help` stays read-only and lists every supported shortcut, purpose, required argument and examples.
@@ -92,7 +92,7 @@ This keeps an unfinished candidate from silently changing the rules used to deve
 - Prefer ordinary words to corporate polish. Preserve good existing passages and the author's rhythm without turning instructions into slogans. Use straight quotes and plain hyphens.
 - Keep examples stack-agnostic and free of private project material.
 - Do not use the Oxford comma in English prose, documentation or public plugin metadata.
-- Preserve `allow_implicit_invocation: true` so ChatGPT can expose the selected plugin skill.
+- Keep the skill scoped to CODEX and preserve implicit invocation.
 
 ## Release lockstep
 
@@ -106,11 +106,11 @@ This keeps an unfinished candidate from silently changing the rules used to deve
 - portable bundle metadata;
 - CI assertions, fixtures, documentation and release notes.
 
-Project OS 2.3.0 uses `SYSTEM.schema_version: 5`, plans schema 2 and request/contract schema 1. The compact `brief` report and byte-snapshot inventory each have their own `schema_version: 1`; neither changes repository record formats. Change the repository schema only when its manifest format changes. The version in `plugin.json`'s external `$schema` URL belongs to that external schema and is not a Project OS release version.
+Project OS 3.0.0 uses `SYSTEM.schema_version: 5`, plans schema 2 and request/contract schema 1. The compact `brief` report and byte-snapshot inventory each have their own `schema_version: 1`; neither changes repository record formats. Change the repository schema only when its manifest format changes. The version in `plugin.json`'s external `$schema` URL belongs to that external schema and is not a Project OS release version.
 
 The lockstep test must pass before release. Do not add silent coercion or project-specific migration branches.
 
-Build and validate the exact working-tree ZIP using [release packaging](docs/PACKAGING.md). The suite includes extracted-package fixtures, Markdown layout checks and runtime checks. Local checks do not replace fresh Codex and supplied-material ChatGPT evaluation, native marketplace installation, tagged installation, hosted URL verification or publication authorization. Directory is the primary installation channel; each Directory submission still has its own review and availability checks. Repository-only documentation updates leave published tags and packages unchanged.
+Build and validate the exact working-tree ZIP using [release packaging](docs/PACKAGING.md). The suite includes extracted-package fixtures, Markdown layout checks and runtime checks. Local checks do not replace native Codex evaluation, native marketplace installation, tagged installation, hosted URL verification or publication authorization. Directory is the primary installation channel; each Directory submission still has its own review and availability checks. Repository-only documentation updates leave published tags and packages unchanged.
 
 ## Pull requests
 

@@ -1,124 +1,71 @@
-# Durable engineering workflow
+# Working across Codex sessions
 
-Current user and repository instructions take precedence. This managed file supplies the Project OS workflow; project facts, permissions and commands belong to repository-owned records.
+Current user and repository instructions govern the work. Use the helper from the selected Project OS skill. Resolve its references from the same skill directory each session.
 
-First identify readable project files, the selected helper and whether execution is available and permitted. If execution is unavailable or forbidden, or the selected helper is missing, use only readable supplied files for a provisional account of recorded work. Mark integrity, checkpoint freshness and readiness checks unverified. Preserve input bytes and pending gates; do not mutate records, create receipts or close plans. Report the missing capability or material and that required writeback and export validation were not performed. Do not run a prohibited command to probe availability, invent PASS/CURRENT or claim a validated download. These limits apply to the writeback and export steps below. If file operations are permitted, an unchanged input or byte-preserving transport copy with factual hashes may be returned, including the full STATE receipt; label helper checks and Project OS export validation unperformed. If the host cannot create an actual artifact, say so.
+## Resume
 
-## Required writeback for every engineering task
+Read applicable AGENTS. For a deferred task use the short route in AGENTS. For a general overview, run the selected helper with `python3 -B` and `brief --target <repository> --json` before reading full plan or request registries. Follow `read_next` for details you still need. For an edit to the requests registry, open the exact file in `record_paths.requests`. Read the active Program contract even between plans.
 
-A bounded task can stay plan-free; it still needs durable findings and a current checkpoint. When you reproduce or discover a concrete defect, save the observation and actual command/result in a repository evidence file and record the finding before the final response. A bug already named by the user is included. Fixing it and passing tests does not remove the need to record it. Search the existing findings first, reuse the stable ID and update its status after verification. Do not create findings for ordinary successful edits or turn an untested hypothesis into a confirmed mechanism.
+If you expect to save work, add `--save-base` to that first brief. Its first field, `base_ref`, is the value to pass as `$base` in the examples below, including the `@`. The helper manages this temporary reference and removes it after a successful save. A status question only needs an ordinary brief.
 
-Use the selected helper's `finding record --target <repository> --input <temporary-json> --dry-run`, review it and apply the same command without `--dry-run`. Input has title, status, impact, a nonempty evidence array of real repository-relative files and required_check. New helper proof belongs only to the versioned project_os_finding_proof namespace; bare legacy extension fields remain project-owned. Implicit repeated capture requires unchanged input and proof. Do not use an explicit ID merely to bypass an unexpected evidence change: review that change first. Follow the maintenance ownership review when upgrading earlier unnamespaced captures; preserve old values and hashes. For fixed_unverified or verified include resolution; use verified only for the evidence classes actually checked. Add `--id <existing-id>` when updating. The helper retains evidence hashes and prevents silent changes; write the JSON yourself from observed facts rather than asking the user to operate the register.
+When asked to create a file, first check its name with `test -f`. Search for examples across existing files with `rg -n 'text' -g '*.md'`. An absent destination belongs in the later create step. Resolve a Markdown link relative to the file containing it. A link to `guide.md` inside `docs/start.md` goes to `docs/guide.md`.
 
-When upgrade must rewrite or delete a valid finding's evidence file, follow the maintenance snapshot review: consent to the exact original path/hash map with snapshot_evidence in --finding-proof-review. The same transaction preserves old bytes in content-addressed historical snapshots and retains original proof hashes. Evidence with evidence_snapshots proves those historical bytes, not the upgraded current file; report that boundary. Never repin old hashes or relabel genuine helper proof as project-owned to make upgrade pass. Already archived proof needs no repeated snapshot; stale source bytes and conflicting destinations still block the operation.
+When someone asks where work stopped, answer from the current records. Tell them what is done, what changed or was dropped when relevant, what is still open and who can act next. Check original decisions when a reversal matters. A status question needs no write. On returning to an older chat, check for decisions another chat recorded before continuing.
 
-Before ending an engineering response, after any knowledge approval/import and before exporting project files for another session, reconcile requests, findings and actual results, then save STATE through `checkpoint --target <repository> --draft <temporary-markdown> --dry-run` and the same applying command, or through guarded plan complete when closing that outcome. Plan completion writes and validates its own current checkpoint receipt atomically; no second save is required. Do this while waiting for approval as well: save the proposed selection, exclusions and exact pending decision before asking. After an approved transfer, save the imported IDs, skipped IDs, checks, source-preservation result and exact next action. An unchanged initialization checkpoint is not a completed handoff.
+If the selected helper lacks brief, use its supported check and checkpoint checks and read the configured owners. If execution is unavailable or forbidden, use readable files provisionally and report what remains unverified. Read-only requests preserve all files. A stale checkpoint requires reconciliation. If structure is invalid, resolve the reported error before writing.
 
-The checkpoint draft contains one nonempty line each for Updated, Execution state, Active plan, Outcome, Verified, Remaining and Next action. Execution state and Active plan must match the index; a checkpoint does not close or activate plans. Example for a completed bounded task, using the actual date and results:
+## A bounded task
 
-```text
-# Current checkpoint
+Make the requested change and run its decisive check. A finished independent edit needs a handoff only if a later task depends on its result. It needs no new plan, request entry or audit directory. A concrete reproduced defect still needs one finding and supporting evidence. Reuse its existing finding ID when appropriate. Use the selected skill's maintenance reference when recording a finding or diagnosing an error.
 
-Updated: YYYY-MM-DD.
-Execution state: idle.
-Active plan: none.
-Outcome: Describe the completed bounded result and relevant finding IDs.
-Verified: Name the observed checks and evidence files.
-Remaining: State unresolved obligations or none for this bounded outcome.
-Next action: Name the first concrete remaining action or await the next request.
-```
+For an ordinary small edit, this page contains the complete save procedure. Resolve the helper beside the selected SKILL.md in `scripts/project_os.py`. The skill body and maintenance reference are optional lookups when a command, finding or migration needs explanation. Use the brief's original `base` and the actual result to save once:
 
-Replace the date placeholder, preview the write and apply only the reviewed command. Do not copy or edit the helper receipt. Run `checkpoint --target <repository> --check --json` and ordinary `check` afterward. A missing or stale checkpoint receipt blocks a completed-handoff claim even when structural check passes. On recovery, `brief` performs both checks before STATE is trusted; inspect the reported errors and current record owners to explain differences. With write permission, reconcile a stale checkpoint before continuing; a read-only recovery reports the discrepancy without changing files. The receipt verifies the captured files, not the semantic truth or completeness of your report.
+~~~shell
+python3 -B "$helper" checkpoint --target "$repo" --input - --expect-base "$base" --json <<'JSON'
+{"outcome":"Corrected the setup link.","verified":"Checked its destination.","remaining":"None for the link.","next_action":"Await the next request."}
+JSON
+~~~
 
-Before returning a project archive or snapshot, reread every actual source file with fresh read_bytes after all writes and checks. Preserve complete STATE bytes including its HTML receipt, hash those exact bytes and serialize one snapshot file. Never assemble returned files from draft variables, cached strings, narrated command results or rendered Markdown. Reconstruct that exact serialized snapshot in a new temporary directory, verify every path/hash, run check and checkpoint --check on the reconstructed copy and compare the original source hashes again after export. Return only the validated snapshot file. Missing or altered exported bytes mean NOT_READY even if the source checkpoint was CURRENT. Fresh-session acceptance must inspect the actual returned file, not a separately narrated manifest or command report.
+A successful save returns CURRENT after verifying the new receipt. Continue from the active plan's pending action after side work. If another writer has changed the base, read the changed records and reconcile both outcomes before saving.
 
-Use python3 -B or PYTHONDONTWRITEBYTECODE=1 for read-only Python checks, including inline helper imports. Compare complete protected path sets and hashes before and after execution; added cache files or directories are changes too. Preserve existing caches and required source files rather than deleting or excluding them to hide a mismatch.
+## Decisions that must survive
 
-Inventory the actual authorized source tree before copying, including every promised nested proposal and report outside project directories. A self-consistent manifest of an incomplete staging copy does not prove completeness. When permitted, use the selected skill's scripts/snapshot.py create/check with repeated --require paths; it recursively preserves all regular files and hidden records without implicit exclusions and compares the serialized ZIP with the source inventory. Keep output outside the source tree. This is a transport-byte check, not a Project OS check or permission to run forbidden helpers. Without permission or the utility, use permitted file operations with the same original-inventory and required-path comparisons. Preserve failed historical snapshots as evidence rather than silently inserting missing files later.
+If the project is idle and the user names a condition that must be met before finishing, open the plan during that turn. A request with no plan still leaves the next chat guessing what it belongs to. Pass the user's original wording and the first outstanding check to the selected helper. Here is what Codex would save for a phone check.
 
-## Intake and recovery
+~~~shell
+python3 -B "$helper" plan open --target "$repo" --expect-base "$base" --input - <<'JSON'
+{"source_text":"Fix the display. I will try it on my phone before we ship.","outcome":"Ship the display fix after the phone check.","condition":"The owner has checked the display on their phone.","target":"owner's phone","next_action":"Wait for the owner to try the display."}
+JSON
+~~~
 
-At the start of a fresh session, resumed work or recovery after context compaction, choose the capability route above. With helper execution available and permitted, read applicable AGENTS and this WORKFLOW, resolve the helper from the selected installed skill and run `brief --target <repository> --json` once before reading full plan or request registries. Use an explicitly selected frozen candidate helper only during candidate evaluation; never substitute an arbitrary helper from the target repository.
+The command saves the request, active plan and current handoff together. Add `--dry-run` for a preview. Replace the example with the actual decision. Keep additional acceptance checks for the same outcome in its contract.
 
-When `integrity` is PASS and `records_available` is true, use the execution summary, complete unresolved request objects and planned or blocked slices from that report. Follow `read_next` to read CONTEXT, STATE, the active Program contract when present and the active plan with its JSON contract. Program authority, phases and cost boundaries apply even when no plan is active. Original source_text and decision remain controlling request evidence. Do not load historical registries again merely to repeat those facts or rerun the standalone structural and checkpoint checks already covered by this successful inspection. Read only relevant evidence, capability guidance, knowledge and implementation next. An idle report does not authorize activating planned work.
+Before changing behavior, use one lookup such as `brief --target "$repo" --topic "read plugin version Python" --save-base`. Include the component or path and what the code will do. Follow replacements to the latest wording and scope. Use the owner's reason when recorded. Say when the reason is unknown. A similar past bug gives you a check to try. A reported symptom still needs reproduction. When recording a finding, describe the component and operation in its observation and put the repeatable check in required_check. A mechanical edit can go straight to its local check.
 
-Use `record_paths` to read the original registries before editing them, reviewing historical or omitted detail or resolving a reported error. When integrity fails, records are unavailable or a needed field is missing, inspect the original owners; an empty array then does not mean there is no unfinished work. Report structural errors and preserve stale-checkpoint and pending-acceptance boundaries. If an older selected helper genuinely lacks `brief`, use its supported `check` and `checkpoint --check` commands plus targeted configured-owner reads. Disclose unsupported checks instead of silently switching helpers; a missing required validation or writeback command leaves its operation incomplete until a suitable helper is selected. A runtime integrity failure is not proof that `brief` is unsupported. Without execution, read SYSTEM and its configured owners where supplied and distinguish their recorded statuses from newly verified results. Final writeback and plan readiness checks below still apply when the required execution is available and permitted.
+Keep consequential choices in the owner's words. Use subject for the component and decision for the agreed behavior. Add reason when the owner gave one. Give independently reversible choices separate records so changing one preserves the others. Use replaces or withdraws with the affected ID. A useful option that was only discussed can be saved with `"discussion":true`. A decision still needed for the work can be saved with `"question":true`. Replace it with the answer when the owner decides.
 
-Apply the required writeback above on both Codex and the ChatGPT companion's supplied project copies. Material follow-ups and approval decisions must be captured in the request registry; a successful helper operation alone is not a durable record of the user's instruction. Complete the writeback before returning an updated project archive or snapshot.
+When history settles the choice, apply it. When it only suggests an option or the search finds nothing, check the current request and the relevant code first. If two plausible choices still produce different requested results, ask one question that names the alternatives and their effect. Continue any independent work. Skip the question when either choice leaves this edit unchanged.
 
-Capture a material user correction, clarification or new instruction in the requests registry while handling that message, before long-running work or ending the response. Do not wait for a compaction warning or a separate instruction to save it. Use the exact JSON keys below, never aliases such as origin, target, relationship or source_formulation. Copy the complete relevant original user wording verbatim into source_text, including conditions, exclusions and approval limits; never shorten, summarize, translate or replace wording with ellipses. Put your meaning and routing rationale in interpretation and decision instead. When one message covers several outcomes, retain this outcome's complete block and all shared conditions that apply to it without copying unrelated project material. Compare the actual saved source_text with the message before continuing. Keep credentials and private data out of records. Discussion of alternatives alone is not an implementation instruction; preserve a consequential ambiguity as needs_clarification.
+~~~shell
+python3 -B "$helper" request record --target "$repo" --expect-base "$base" --input - <<'JSON'
+{"subject":"avatar cache","source_text":"Keep avatars in memory only until we can clear them on logout.","decision":"Keep avatars in memory because logout must remove them."}
+JSON
+~~~
 
-Integrate compatible additions to the same outcome into the active contract. Route independent outcomes to a planned slice with its own contract and explicit sequence. Preserve conflicts as needs_clarification, ask the necessary question and continue authorized independent work. Capturing and incorporating an authorized clarification requires no separate approval. External actions retain their existing authorization requirements.
+For obligations of an active plan, use the same command with source_text and a checks list. Each item uses one action. For add, supply condition, target and next_action. For revise, supply those fields and the existing check ID. For withdraw, supply check. For verify, supply check and a repository-relative evidence file that demonstrates this check on its target. A device or owner check needs the actual device or owner result. The helper applies the list together, links requests, retains past decisions and refreshes the handoff. A change of scope reopens previously verified conditions for reassessment and retains the earlier proof in request history. A successful save already includes a current checkpoint.
 
-Captured means saved. Integrated means routed. Implemented requires verified gates and evidence. Withdrawal requires the user's explicit cancellation or replacement, recorded in decision. Never silently discard, complete or defer an actionable requirement.
+~~~json
+{"source_text":"Skip the tablet this time. The phone still matters.","checks":[{"action":"withdraw","check":"tablet"}]}
+~~~
 
-Route every accepted material follow-up to a real contract before reporting it complete. If no active plan exists, open a small plan for that outcome with its actual acceptance gates; do not leave a completed instruction as captured with null plan and empty gate_ids. An approval-dependent knowledge transfer spans messages: open its plan and route the transfer request before the batch review, preserve pending approval there, then route the approval to the same outcome. After verifying the selected transfer, mark the routed requests implemented with their gate evidence and close through plan complete, which atomically writes the resulting idle checkpoint and fresh receipt. A decision string saying "completed" does not change a captured request's state. A bounded repair without a material follow-up can remain plan-free.
+When the user postpones a bounded task, save a reminder with `request record --target "$repo" --expect-base "$base" --input -` and JSON such as `{"later":"Update the installation guide","source_text":"Use the Directory. Docs only. Let's do it later."}`. Keep the user's exact words, including limits on the edit. The next brief shows all outstanding reminders. When asked to act, use the matching reminder and verify the permitted changes. Save the observed result with the same command and `{"finished":"D-001","result":"Updated the guide and verified the first link."}`. Both operations save a current receipt. Leave unfinished work open. An existing plan, a prerequisite or a separate approval still follows its own contract. Use `plan open --later` when the future work itself needs a plan. A suggestion with no decision can stay in discussion.
 
-## Canonical intake and proof
+After editing records by hand or recording a finding, run `python3 -B "$helper" brief --target "$repo" --after-edit "$base" --save-base`. Check that the changed paths contain exactly your edits, then use this reply's `base_ref` for the save. An unexpected path, different contents or a refused base needs reconciliation.
 
-The registry has schema_version: 1, next_id and requests. Append to requests, preserve existing entries and increment next_id. A request ID is R- plus at least three digits. recorded_on is the actual date in YYYY-MM-DD form. Here is one routed addition; use real plan and gate IDs:
+Open one active plan when work spans sessions, separate approval is pending or genuine acceptance conditions remain. A topic lookup includes scheduled tasks even when the filename misses the user's wording. Read a matching contract before asking for the rules again. When the user asks to do a previously scheduled task, use `python3 -B "$helper" plan start --target "$repo" --id <id> --expect-base "$base"` before editing. Use the pending checks and base returned by start. Repeat a failed check when the relevant inputs have changed. Close the plan when its checks pass. Work scheduled for later has `"status": "planned"` and leaves the execution state alone. Each blocker needs a user requirement or necessary dependency. Store proof only for checks actually performed on the named target. The plan contract owns gates and the requests registry owns incoming decisions. Templates and field definitions are in the repository plans README and the selected skill's maintenance reference.
 
-```json
-{
-  "id": "R-001",
-  "recorded_on": "2026-10-01",
-  "source_text": "Also reject None with ValueError.",
-  "interpretation": "Include explicit None rejection in the current input outcome.",
-  "origin_plan": "001",
-  "target_plan": "001",
-  "relation": "same_outcome",
-  "status": "integrated",
-  "gate_ids": ["normalization"],
-  "decision": "Compatible addition integrated into plan 001; verification is pending."
-}
-```
+Before reporting readiness run `plan status --require-ready` on the owning plan. Close it only through `plan complete` with the inspected base and a reviewed draft. Completion writes its idle receipt. Leave independent successors planned. Where the repository requires final-commit review, retain the code and security review evidence and every disposition for the precise commit.
 
-Allowed request statuses are captured, needs_clarification, integrated, implemented and withdrawn. Allowed relations are same_outcome, prerequisite and independent. During unresolved intake, origin_plan and target_plan may be null and gate_ids may be empty. Same-outcome and prerequisite requests must stay in origin_plan. For an explicit cancellation, update the original request to withdrawn, leave its original source_text unchanged and quote the complete relevant cancellation wording verbatim in decision before explaining the disposition. Do not delete it or treat the cancellation as another missing task. Revise the contract and rerun affected checks for restored behavior. Structural checks and checkpoint receipts do not prove that saved text matches the original conversation; the agent must verify that comparison.
+## Report
 
-Gate statuses are pending, verified and not_applicable. Never use satisfied, done or passed. A pending gate has evidence: [] and a non-empty next_action. A verified gate needs a real repository evidence file and proof with these exact keys:
-
-```json
-{
-  "path": ".agents/evidence/input-check.md",
-  "sha256": "sha256:<actual 64-digit file digest>",
-  "checked_on": "2026-10-01",
-  "target": "local",
-  "revision": 2
-}
-```
-
-Compute sha256 from the actual file after writing the observed command, result and target. target must equal the gate target and revision must equal the contract revision. Reassess every retained proof on revision changes; a command/result object alone is not proof. Read the plans README when creating or changing a contract.
-
-Immediately after saving intake, routing, withdrawal or a contract revision, run the selected helper check --target <repository>. Repair schema errors before long application work or ending the response. Resolve the helper from the selected installed skill, or the explicitly selected candidate during isolated evaluation; never guess a stale path. A failed check must be reported and cannot be treated as a successful checkpoint.
-
-## Outcomes and contracts
-
-Define one observable outcome and every prerequisite needed for it, including effective schema, migrations, configuration, delivery and verification in the named target when applicable. A code-only outcome is valid only when it matches the actual instruction and is stated explicitly. Do not move a required prerequisite to an independent slice to make the original plan appear complete.
-
-The plan registry owns status. The plan Markdown owns implementation narrative and decisions. Its JSON contract owns acceptance gates and evidence. The requests registry owns intake and routing. STATE is a compact checkpoint with references, not another task register.
-
-Before resuming a legacy_uncontracted plan, prepare its contract from current instructions and repository truth, preview the change and remove the legacy mark only after validation. Retain historical legacy_closed dispositions without claiming new acceptance.
-
-On material outcome changes, increment contract revision and record the reason and controlling request in the plan narrative. Reassess all evidence before attaching it to the new revision. Also revalidate evidence made stale by code or external changes. Missing access, permission or proof is pending, never not_applicable. Not_applicable requires a scope-grounded reason.
-
-## Pull request and release review
-
-When Codex Review is configured or required, give its completion a separate acceptance gate when opening a plan for PR delivery or release. Name the repository, PR and exact final source commit in its target once known. CI, source tests and local agent reviews do not satisfy it. Read the actual code/security review activity and every remark through the configured integration; missing access, running or unknown status, an older reviewed commit or an unresolved remark is NOT_READY and blocks merge and publication.
-
-A delivery-readiness assessment of an active plan also needs the required checkpoint writeback when local record writes are allowed: save and verify a checkpoint naming the expected commit, unfinished review and exact next action before returning NOT_READY. Do not defer that save because source files stayed unchanged or external actions are forbidden. An explicit read-only or no-file-change request stays read-only; report a stale or missing checkpoint without changing it.
-
-Record the final reviewed commit, completed review status and evidence-backed disposition of every remark. Resolve review threads after verification; simply hiding a thread is not proof of a fix. A later source commit invalidates the old review evidence: revise the target/contract, repeat affected checks and wait for the matching review. Pass the repository's applicable live review guard immediately before merge and publication. Keep the plan open while this prerequisite is pending. Owner authorization does not prove review completion or silently waive a known blocker.
-
-## Checkpoints and closure
-
-When a durable plan owns the outcome, run plan status --target <repository> --require-ready --json at each meaningful checkpoint and before a final result, readiness claim, publication recommendation or request for release authorization. Lead the report with READY or NOT_READY and name the outcome. If the command fails, any gate is pending or proof is missing, say the result is not ready and list the blocking obligations before local successes. Keep the plan open. Do not describe it as a verified candidate, ready to release or complete. Do not recommend publishing it to obtain missing acceptance. For bounded plan-free work, use the required finding/checkpoint writeback and checkpoint freshness guard; do not create a plan solely to obtain a status command.
-
-Reconcile requirements, contracts, findings and evidence. Report what was implemented, what was verified and where, what remains for closure, what needs an owner decision or authorization and which additions belong to the current or a following slice. Leave one exact next action.
-
-Use plan status to expose open gates and requirements. Close only through plan complete with a reviewed checkpoint draft and dry run. A passing structural check does not prove hosted, artifact, production, manual, owner-reported or physical acceptance. The helper validates recorded proof; the agent must judge whether it demonstrates the outcome.
-
-After closure, independent planned slices remain planned. Do not automatically activate the next slice or grant new authority. For a correction to an already closed outcome, preserve historical proof and open a new corrective slice rather than rewriting its completion receipt.
-
-## Boundaries
-
-Project OS has no background access to chat, automatic cross-repository synchronization or independent production verification. Persistence depends on the agent recording incoming instructions. Keep exact candidate package and fresh host behavior checks separate; never replace an installed stable skill with a mutable candidate. Validate new behavior against an exact isolated candidate before publication. A ZIP or source test cannot replace missing host acceptance. Explicitly bounded source preparation can be ready only for that named scope; never expand that readiness into feature or release readiness. Project OS cannot intercept chat or independently verify the meaning of evidence; the agent must follow this workflow.
+Lead with the result. Name the actual check and the next action. Ask the owner only for a decision, permission or evidence the agent genuinely needs.

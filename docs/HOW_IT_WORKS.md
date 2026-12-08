@@ -1,76 +1,67 @@
 # How Project OS works
 
-The plugin supplies instructions and a Python helper. The repository owns its working records. A later Codex task reads and checks those files instead of depending on the old conversation.
+Codex can read the code in a new chat. What it can't always tell from the code is why you kept an old installation method, which idea you dropped yesterday or whether anyone actually tried the fix on a device. Project OS gives Codex a place to write those things down alongside the code. You can open the files and read them too.
 
 <a id="scene-one-resume-tomorrow"></a>
 
 ## From a request to the next task
 
-Source changes pass their checks, but a remote migration is pending. Codex saves both facts and the next action. The next task checks that blocker before continuing.
+Say you ask Codex to fix a bug that happens on your phone. It reproduces the bug, changes the code and runs the local tests. They pass. You put the phone check off until tomorrow.
 
-The records have different jobs:
+The next day you open a fresh chat in the project. When you ask "Where did we leave off?", Codex reads the saved account of the fix. It can tell you what passed and what you still need to try on the phone. You can decide what to do next without finding yesterday's conversation.
 
-| Record | What it keeps |
+| If you want to know... | Where Codex looks |
 | --- | --- |
-| Context | Verified facts and commands |
-| Checkpoint | Progress, blockers and next action |
-| Plan and contract | Outcome and required evidence |
-| Requests | Additions, decisions and routing |
-| Findings and evidence | Failures and actual check results |
-| Knowledge | Confirmed lessons |
+| How this project is built and tested | Context |
+| Where the last chat stopped | Checkpoint |
+| What has to happen before this job is done | Plan and its acceptance conditions |
+| What you added, changed or cancelled | Requests |
+| What broke and how someone checked the fix | Findings and evidence |
+| Which lessons might help again | Knowledge |
 
-`AGENTS.md` routes Codex to relevant files under `.agents/`. Codex reads the records needed for the task. The checkpoint is a compact handoff, separate from the plan.
-
-When helper execution is available and permitted, the read-only `brief` helper gives Codex a compact first view of record integrity, checkpoint freshness and unfinished work at the start of a fresh session or resumed work. Complete open requests stay visible without reloading the historical registries. Codex then reads the context, checkpoint, any active Program contract and active plan with its contract. Original registries remain necessary before edits or when history or errors require them. A successful inspection can still show an active plan that is not ready. See [Reference](REFERENCE.md#interfaces).
+The files live under `.agents/`. The repository's `AGENTS.md` tells Codex how to find them. A local command called `brief` checks whether the files still match the last saved checkpoint and points Codex at unfinished work. If the records disagree, Codex has to read what changed before relying on the old answer. [Command reference](REFERENCE.md#interfaces)
 
 <a id="scene-two-track-the-proof-that-is-still-missing"></a>
 <a id="readiness-before-delivery"></a>
+<a id="evidence-keeps-completion-honest"></a>
 
-## Evidence keeps completion honest
+## How does Codex know when the work is done?
 
-Passing local tests cannot satisfy a required remote migration or device check. Codex records what each check established. The helper refuses closure while required recorded conditions or scoped requests remain unresolved.
+For the phone fix, a passing local test answers one question. Trying the steps that used to fail on the phone answers another. If you asked for both, the plan stays open until both have results. The helper can tell when a saved result has changed since it was checked. Someone still has to judge whether the test exercised the bug.
 
-Evidence hashes detect changed proof. Checkpoint freshness shows that captured records still match. Neither proves the narrative is complete or production works. The agent assesses the actual evidence and reports its limits.
+<a id="preserve-a-requirement-before-the-conversation-forgets-it"></a>
 
-Successful closure saves the completed plan and idle checkpoint together. A following independent plan stays planned without acquiring new permission.
+## When you change your mind
 
-## Preserve a requirement before the conversation forgets it
+Suppose you had planned to try the fix on both your phone and your tablet. Then you say "Skip the tablet this time. I still want to try it on my phone before we ship." Codex writes down which check you dropped and which one you're still counting on. If you also ask to measure startup time after the release, it records when to come back to that. You can still think out loud without turning every idea into a task.
 
-Codex saves material additions while processing your message. Compatible work joins the current outcome; independent work gets a following plan. Conflicts stay visible until you decide. After compaction, Codex reads unresolved additions alongside the checkpoint.
-
-The agent must do this writeback; there is no background chat recorder. Discussing an option does not automatically make it a work order.
+Codex makes these notes while working with you. There's no background recorder. A decision that never made it into the files can be missing from the next chat.
 
 <a id="scene-four-reuse-a-failure-without-importing-the-old-product"></a>
+<a id="a-lesson-can-leave-the-project-its-private-history-does-not"></a>
 
-## A lesson can leave the project; its private history does not
+## Can a lesson help in another project?
 
-A finding starts with an observation and the next check. A confirmed mechanism can become a project lesson with local paths and evidence.
+Imagine you fixed a bug that appears only when an app returns from the background. The lesson for another app might be to repeat the same check after leaving it in the background long enough. The other app doesn't need the customer's name or a copy of the old project's logs.
 
-For reuse, Codex preserves the trigger, mechanism, prevention, decisive check and limits while removing private context. You review and approve the proposal. The destination receives the selection, explains skips and preserves conflicting local changes. Repeating the import does not duplicate lessons.
-
-The source stays unchanged. Portable bundles serve another machine or ChatGPT. The publisher receives no lessons and nothing synchronizes automatically. See [Usage](USAGE.md).
+You can ask Codex to prepare that lesson. You see what happened, where the lesson applies and how to check it. You choose whether the other project gets a copy. Repeating an import skips an identical lesson. The original stays with the project where you learned it. [Using lessons in another project](USAGE.md#transfer-lessons-directly-to-a-new-repository)
 
 <a id="scene-three-coordinate-a-real-multi-phase-migration"></a>
 <a id="the-repository-model"></a>
+<a id="use-only-the-structure-the-work-needs"></a>
 
-## Use only the structure the work needs
+## How much setup does a job need?
 
-Standard is the normal setup. A bounded repair can stay plan-free while saving findings and a checkpoint. Longer work can have one active plan. Program adds a temporary shared contract for several plans with one sequence and exit condition.
+Standard is the everyday setup. A typo needs a short account of the edit. A migration can need a plan with several checks. If you have a larger undertaking with a sequence of separate plans, you can ask for a Program to keep their shared goal and conditions together.
 
 ## Installation and repository connection
 
-Directory is the primary [installation channel](https://chatgpt.com/plugins/plugins_6aa793523ba481918ea921c5438d98c9). This guide describes 2.3.0 source; verify the actual channel and installed version separately. Connecting a repository creates or adopts records after a preview. Existing instructions remain authoritative. [Setup](SETUP.md) covers alternatives and upgrades.
+Installing gives Codex the skill. Connecting tells it which repository should keep the notes. Codex previews the changes and respects the instructions already in the project. [Setup](SETUP.md)
 
-## ChatGPT is the companion surface
+## Two chats can work in the same checkout
 
-ChatGPT uses supplied files and bundles, without live repository access from installation. Check actual returned file bytes before applying them. Codex works directly with the repository and its current Git state.
-
-If ChatGPT can read the files but cannot run the helper, it can explain the recorded state while leaving integrity and freshness unverified. It preserves the files and pending acceptance, reports the missing execution and does not invent successful checks or a validated download. A user prohibition on execution follows the same read-only route. An older selected helper uses its supported checks without being silently replaced. See the capability routes in [Reference](REFERENCE.md#interfaces).
-
-Generic file tools may still produce a transport copy with matching bytes and hashes. That is useful for moving the records, but it does not prove Project OS validation ran. A supplied skill copy and a working returned ZIP also do not prove that an installed plugin was discovered or that account Memory was isolated.
-
-<a id="what-the-helper-can-and-cannot-do"></a>
+Imagine one chat is fixing the setup guide while you cancel a release requirement in another. When the first chat tries to save, the helper sees that the records have changed since it read them. Codex reads your newer decision before saving the documentation fix. The next chat gets both pieces of news.
 
 ## Safety boundary
 
-The helper runs when invoked and initiates no network request. Project OS grants no new authority for application changes, Git operations or publication. Exact commands, ownership and file-safety guarantees belong in the [advanced Reference](REFERENCE.md).
+The helper runs locally when you or Codex call it. Installing it gives Codex no extra permission to change your code, use Git or publish a release. [File access and commands](REFERENCE.md)

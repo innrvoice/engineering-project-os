@@ -60,13 +60,23 @@ class WritebackRoutingTest(unittest.TestCase):
         self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
         self.assertEqual(file_hashes(self.root), current)
 
+    def test_upgrade_removes_unconditional_save_from_the_generated_route(self):
+        path = self.root / "AGENTS.md"
+        existing = path.read_text().replace(P.WORKFLOW_WRITEBACK_ROUTE, P.REMINDER_ONLY_TASK_ROUTE)
+        path.write_text("Keep owner instructions.\n\n" + existing)
+        result = run_cli("upgrade", "--target", str(self.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = path.read_text()
+        self.assertTrue(text.startswith("Keep owner instructions."))
+        self.assertEqual(text.count("Save a handoff only when later work needs this result."), 1)
+        self.assertNotIn("After verification, pipe four single-line strings", text)
+
     def test_new_template_route_is_not_duplicated_on_upgrade(self):
         agents = (self.root / "AGENTS.md").read_bytes()
-        self.assertIn(b"Plan-free does not mean record-free.", agents)
+        self.assertEqual(agents.count(P.WORKFLOW_WRITEBACK_ROUTE.encode()), 1)
         upgraded = run_cli("upgrade", "--target", str(self.root))
         self.assertEqual(upgraded.returncode, 0, upgraded.stdout + upgraded.stderr)
         self.assertEqual((self.root / "AGENTS.md").read_bytes(), agents)
-        self.assertNotIn(P.WORKFLOW_WRITEBACK_ROUTE.encode(), agents)
 
     def test_bootstrap_with_existing_instructions_previews_and_appends_same_route(self):
         target = self.parent / "existing-instructions"
@@ -97,6 +107,41 @@ class WritebackRoutingTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(agents_path.read_bytes().startswith(original))
         self.assertEqual(agents_path.read_text().count(P.WORKFLOW_WRITEBACK_ROUTE), 1)
+
+    def test_upgrade_replaces_only_the_generated_pair_of_resume_instructions(self):
+        link = "Read `.agents/CONTEXT.md` and `.agents/STATE.md` when resuming work."
+        custom = link + "\nKeep this owner rule.\n\n"
+        previous = custom + link + "\r\n\r\n" + P.PREVIOUS_TASK_ROUTE + "\r\n"
+        updated = P.with_workflow_writeback_route(previous)
+        self.assertTrue(updated.startswith(custom))
+        self.assertEqual(updated.count(link), 1)
+        self.assertEqual(updated.count(P.WORKFLOW_WRITEBACK_ROUTE), 1)
+        self.assertEqual(P.with_workflow_writeback_route(updated), updated)
+
+    def test_existing_instructions_can_preview_missing_routes_in_place(self):
+        for existing_route in ("", ".agents/CONTEXT.md", ".agents/STATE.md"):
+            with self.subTest(existing_route=existing_route):
+                target = self.parent / ("owner-" + Path(existing_route).stem)
+                target.mkdir()
+                path = target / "AGENTS.md"
+                original = ("# Owner\r\n\r\nKeep this wording.  \r\n" + existing_route).encode()
+                path.write_bytes(original)
+                before = file_hashes(target)
+                args = ("init", "--target", str(target), "--packs", "none")
+                narrow = run_cli(*args, "--allow-existing-agents", "--dry-run")
+                self.assertEqual(narrow.returncode, 2)
+                preview = run_cli(*args, "--add-missing-routes", "--dry-run")
+                self.assertEqual(preview.returncode, 0, preview.stderr)
+                self.assertIn("preview: AGENTS.md", preview.stdout)
+                self.assertEqual(file_hashes(target), before)
+                applied = run_cli(*args, "--add-missing-routes")
+                self.assertEqual(applied.returncode, 0, applied.stderr)
+                proposed = preview.stdout.split("preview: AGENTS.md\n", 1)[1].split("\nexisting AGENTS.md preserved\n", 1)[0]
+                self.assertEqual(path.read_text(), proposed)
+                self.assertTrue(path.read_bytes().startswith(original))
+                for route in (".agents/CONTEXT.md", ".agents/STATE.md"):
+                    self.assertEqual(path.read_text().count(route), 1)
+                self.assertEqual(run_cli("check", "--target", str(target)).returncode, 0)
 
     def test_local_workflow_conflict_aborts_before_appending_route(self):
         self.old_schema5_project()

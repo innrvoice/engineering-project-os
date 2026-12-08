@@ -1,6 +1,7 @@
 """Verify reviewer inputs and runtime behavior from the exact distributable ZIP."""
 
 import importlib.util
+import hashlib
 import json
 import re
 import stat
@@ -61,7 +62,7 @@ class DistributionTests(unittest.TestCase):
             compatibility = json.loads(archive.read(".codex-plugin/plugin.json"))
             for interface in (portable["extensions"]["com.openai"]["interface"], compatibility["interface"]):
                 self.assertEqual(interface["category"], "Developer Tools")
-                self.assertEqual(interface["shortDescription"], "Developer workflows for Codex")
+                self.assertEqual(interface["shortDescription"], "Keep decisions across chats")
                 self.assertEqual(interface["supportURL"], "https://github.com/innrvoice/engineering-project-os/issues")
         with self.assertRaises(FileExistsError):
             PACKAGE.build_zip(ROOT, second)
@@ -81,10 +82,16 @@ class DistributionTests(unittest.TestCase):
         contract_path.write_text(json.dumps(contract, indent=2) + "\n")
         with self.assertRaisesRegex(ValueError, "narrower source plan"):
             PACKAGE.validate_release_acceptance(ROOT, self.archive, target, "001")
-        for product in ('Codex', 'ChatGPT'):
-            gate = dict(contract['gates'][0], id=product.lower(), evidence_class='host', target='fresh ' + product)
-            gate['evidence'] = [dict(gate['evidence'][0], target=gate['target'])]
-            contract['gates'].append(gate)
+        gate = dict(contract['gates'][0], id='codex', evidence_class='host', target='native Codex')
+        gate['evidence'] = [dict(gate['evidence'][0], target=gate['target'])]
+        contract['gates'].append(gate)
+        contract_path.write_text(json.dumps(contract, indent=2) + "\n")
+        with self.assertRaisesRegex(ValueError, "tested ZIP SHA-256"):
+            PACKAGE.validate_release_acceptance(ROOT, self.archive, target, "001")
+        host_proof = target / ".agents/evidence/native.md"
+        host_proof.write_text("Candidate SHA-256: " + self.manifest["sha256"] + "\n")
+        gate['evidence'][0].update(path=host_proof.relative_to(target).as_posix(),
+                                   sha256="sha256:" + hashlib.sha256(host_proof.read_bytes()).hexdigest())
         contract_path.write_text(json.dumps(contract, indent=2) + "\n")
         self.assertEqual(self.command(helper, 'check', '--target', str(target)).returncode, 0)
         before = file_hashes(target)

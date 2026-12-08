@@ -13,13 +13,15 @@ import os
 import re
 import stat
 import sys
+import tempfile
 import uuid
+from itertools import islice
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Sequence
 
 
-VERSION = "2.3.0"
+VERSION = "3.0.0"
 SCHEMA_VERSION = 5
 PROGRAM_RELATIVE_PATH = ".agents/PROGRAM.md"
 PACK_NAMES = ("service", "web", "mobile", "data", "delivery")
@@ -1104,6 +1106,9 @@ def execute_sync_transaction(
 
     try:
         try:
+            # Serialize cooperating writers on the stable directory inode across check, replace and verification.
+            import fcntl
+            fcntl.flock(fs.directories[root], fcntl.LOCK_EX)
             # Open existing parents before applying anything, pinning their identities.
             for path, _ in creates:
                 try:
@@ -1220,10 +1225,59 @@ def execute_sync_transaction(
         fs.close()
 
 
-WORKFLOW_WRITEBACK_ROUTE = (
-    "Read `.agents/WORKFLOW.md` for every engineering task, including bounded bug fixes. "
-    "Record reproduced defects, save a current checkpoint and pass `checkpoint --check` "
-    "before the final response. Current user and repository instructions take precedence."
+PRIOR_WORKFLOW_WRITEBACK_ROUTE = (
+    "A file the user asks you to create is an output. Search existing files for examples with a glob first. "
+    "Use `rg -n 'text' -g '*.md'` for Markdown and follow links relative to the file containing them. "
+    "If the user adds a requirement, cancels work or reserves a check for later, follow `.agents/WORKFLOW.md` and record that decision, even in an idle project. "
+    "For an independent small edit, run `python3 -B <selected-skill>/scripts/project_os.py brief --target <repository> --json --task` alongside the first source read. "
+    "A bounded result includes the project context and last handoff. After verification, pipe four single-line strings "
+    'like `{"outcome":"Fixed the link.","verified":"Checked its destination.","remaining":"None.","next_action":"Await a request."}` to '
+    "`checkpoint --target <repository> --input - --expect-base <base from brief> --json`. "
+    "For recovery, an existing obligation, a material decision, a reproduced defect or any other brief result, follow `.agents/WORKFLOW.md`."
+)
+
+
+PREVIOUS_TASK_ROUTE = 'For a self-contained mechanical edit with no project decision, use the affected code and its check. A change of component or behavior calls for one `brief --target <repository> --topic <component>` before editing. Choose stable component words or a filename from the task. Capture a new decision in the same turn using WORKFLOW. ' + PRIOR_WORKFLOW_WRITEBACK_ROUTE.replace("For an independent small edit", "For a small edit that needs a handoff")
+
+
+PLAN_ONLY_TASK_ROUTE = (
+    'Use the affected code and its check for a mechanical edit. '
+    'For a behavior change, look up its component with `brief --target <repository> --topic <component>`. '
+    'For a small handoff or work the user set aside, start with `python3 -B <selected-skill>/scripts/project_os.py brief --target <repository> --json --task`. '
+    'Bounded and scheduled replies include context and the last handoff. '
+    'To defer a separate task, pass its original words (source_text), outcome, condition, target and next_action as JSON to `plan open --later --target <repository> --expect-base <base> --input -`. '
+    'A CURRENT reply saves it for the next chat. '
+    'For a scheduled reply, match the new request to the saved words and checks. '
+    'Start the matching plan with `plan start --target <repository> --id <id> --expect-base <base>`. '
+    'Its reply includes the checks and the new base for saving the result. '
+    'One brief suffices when it already answers the question. '
+    'After verification, pipe four single-line strings like `{"outcome":"Fixed the link.","verified":"Checked its destination.","remaining":"None.","next_action":"Await a request."}` to `checkpoint --target <repository> --input - --expect-base <base> --json`. '
+    'Follow `.agents/WORKFLOW.md` for any other brief route, decisions, conflicts, failures and plan closure. '
+    'Follow any additional repository instructions.'
+)
+
+
+REMINDER_ONLY_TASK_ROUTE = (
+    'Use the affected code and its check for a mechanical edit. '
+    'For a behavior change, look up its component with `brief --target <repository> --topic <component>`. '
+    'For a small handoff or work the user set aside, start with `python3 -B <selected-skill>/scripts/project_os.py brief --target <repository> --json --task`. '
+    'For “later”, use `request record --target <repository> --expect-base <base> --input -` with {"later":"what to do","source_text":"the original words"}. A CURRENT reply is the saved reminder. '
+    'On return, the brief includes open reminders and their original scope. Do the matching work when asked. Verify within that scope; report an outdated or conflicting test. '
+    'Save its result with the same request command and {"finished":"D-001","result":"what changed and how you checked"}. This also saves the handoff. '
+    'Use a plan for a separate acceptance or dependency. An existing scheduled plan still starts with `plan start --id <id>` and the inspected base. '
+    'One brief suffices when it already answers the question. '
+    'After verification, pipe four single-line strings like `{"outcome":"Fixed the link.","verified":"Checked its destination.","remaining":"None.","next_action":"Await a request."}` to `checkpoint --target <repository> --input - --expect-base <base> --json`. '
+    'Follow `.agents/WORKFLOW.md` for any other brief route, decisions, conflicts, failures and plan closure. '
+    'Follow any additional repository instructions.'
+)
+
+
+WORKFLOW_WRITEBACK_ROUTE = REMINDER_ONLY_TASK_ROUTE.replace(
+    'For a behavior change, look up its component with `brief --target <repository> --topic <component>`.',
+    'Before changing behavior, use `brief --target <repository> --topic "<component and operation>"`. Apply the latest matching decision and regression check. Ask one specific question if a missing choice would change the result.',
+).replace(
+    'After verification, pipe four single-line strings',
+    'Save a handoff only when later work needs this result. In that case, pipe four single-line strings',
 )
 
 
@@ -1242,11 +1296,27 @@ def with_workflow_writeback_route(text: str) -> str:
         "writeback and verification under WORKFLOW's capability route. Recovery reads the "
         "saved files and verifies checkpoint freshness before relying on STATE as current."
     )
-    if WORKFLOW_WRITEBACK_ROUTE in text or (
-        ".agents/WORKFLOW.md" in text
-        and any(route in text for route in (template_route, capability_template_route))
-    ):
+    previous_route = (
+        "Read `.agents/WORKFLOW.md` for every engineering task, including bounded bug fixes. "
+        "Record reproduced defects, save a current checkpoint and pass `checkpoint --check` "
+        "before the final response. Current user and repository instructions take precedence."
+    )
+    previous_brief_route = (
+        "Read `.agents/WORKFLOW.md` for engineering tasks. On recovery use the selected helper's "
+        "`brief --target <repository> --json`. Record reproduced defects and save the verified outcome with its current base."
+    )
+    # Only rewrite the generated link immediately paired with a bundled instruction paragraph.
+    # The same words elsewhere may be a repository owner's explicit requirement.
+    resume_link = r"^Read (`\.agents/CONTEXT\.md` and `\.agents/STATE\.md`|`\.agents/(?:CONTEXT|STATE)\.md`) when resuming work\."
+    managed_routes = (REMINDER_ONLY_TASK_ROUTE, PLAN_ONLY_TASK_ROUTE, PREVIOUS_TASK_ROUTE, PRIOR_WORKFLOW_WRITEBACK_ROUTE, WORKFLOW_WRITEBACK_ROUTE)
+    for route in managed_routes:
+        paired_route = r"(?=\r?\n\r?\n" + re.escape(route) + r"\r?$)"
+        text = re.sub(resume_link + paired_route, r"Repository records: \1.", text, flags=re.MULTILINE)
+    if WORKFLOW_WRITEBACK_ROUTE in text:
         return text
+    for published in (REMINDER_ONLY_TASK_ROUTE, PLAN_ONLY_TASK_ROUTE, PREVIOUS_TASK_ROUTE, PRIOR_WORKFLOW_WRITEBACK_ROUTE, previous_brief_route, previous_route, template_route, capability_template_route):
+        if published in text.splitlines():
+            return re.sub(r"^" + re.escape(published) + r"(?=\r?$)", WORKFLOW_WRITEBACK_ROUTE, text, flags=re.MULTILINE)
     separator = "" if text.endswith("\n\n") else "\n" if text.endswith("\n") else "\n\n"
     return text + separator + WORKFLOW_WRITEBACK_ROUTE + "\n"
 
@@ -1257,6 +1327,7 @@ def init_project(
     overlays_value: str,
     dry_run: bool,
     allow_existing_agents: bool = False,
+    add_missing_routes: bool = False,
 ) -> int:
     root = root.resolve()
     detection = detect_repository(root)
@@ -1269,7 +1340,7 @@ def init_project(
     if system_path.exists():
         raise ProjectOSError("Project OS is already configured; use check instead of reinitializing")
     agents_path = root / "AGENTS.md"
-    agents_exists = agents_path.exists()
+    agents_exists = agents_path.exists() or agents_path.is_symlink()
     agents_root = root / ".agents"
     if agents_root.is_symlink() or (agents_root.exists() and not agents_root.is_dir()):
         raise ProjectOSError("Existing .agents must be a real directory")
@@ -1293,23 +1364,26 @@ def init_project(
         if agents_root.is_dir()
         else []
     )
-    if existing_owned or (agents_exists and not allow_existing_agents):
+    if existing_owned or (agents_exists and not (allow_existing_agents or add_missing_routes)):
         raise ProjectOSError(
             "Existing repository instructions or Project OS-owned .agents state detected; "
             "use adopt instead of init"
         )
-    if agents_exists and allow_existing_agents:
+    if agents_exists:
         if not agents_path.is_file() or agents_path.is_symlink():
             raise ProjectOSError("Existing AGENTS.md must be a regular file")
-        agents_text = agents_path.read_text(encoding="utf-8", errors="ignore")
+        original, _ = read_regular_at_path(agents_path)
+        agents_text = original.decode("utf-8")
         required_routes = (".agents/CONTEXT.md", ".agents/STATE.md")
         missing_routes = [route for route in required_routes if route not in agents_text]
         if missing_routes:
-            raise ProjectOSError(
-                "Existing AGENTS.md must route to "
-                + ", ".join(missing_routes)
-                + " before --allow-existing-agents can preserve it"
-            )
+            if not add_missing_routes:
+                raise ProjectOSError(
+                    "Existing AGENTS.md must route to " + ", ".join(missing_routes)
+                    + "; preview missing links with init --add-missing-routes --dry-run"
+                )
+            separator = "" if agents_text.endswith("\n\n") else "\n" if agents_text.endswith("\n") else "\n\n"
+            agents_text += separator + "Repository records: " + " and ".join(f"`{route}`" for route in missing_routes) + ".\n"
 
     replacements = {
         "__UPDATED_DATE__": date.today().isoformat(),
@@ -1341,8 +1415,7 @@ def init_project(
     operations.extend(guidance_operations(root, packs, overlays))
     operations.append(("create", system_path, json.dumps(system, indent=2) + "\n"))
     if agents_exists:
-        original, _ = read_regular_at_path(agents_path)
-        agents_draft = with_workflow_writeback_route(original.decode("utf-8"))
+        agents_draft = with_workflow_writeback_route(agents_text)
         replacements_for_init = []
         if agents_draft != original.decode("utf-8"):
             replacements_for_init.append((agents_path, agents_draft, hashlib.sha256(original).hexdigest()))
@@ -1361,6 +1434,8 @@ def init_project(
         print("existing AGENTS.md preserved")
     if dry_run:
         print("dry-run: no files written")
+    else:
+        print("Next: fill in .agents/CONTEXT.md with the verified project facts, then save the first checkpoint as described in the skill bootstrap guide.")
     return 0
 
 
@@ -3012,7 +3087,7 @@ def closure_requests(plan_id: str, requests: list[dict[str, Any]]) -> list[dict[
         request.get("origin_plan") == plan_id and not (
             request.get("relation") == "independent"
             and request.get("target_plan") not in (None, plan_id)
-            and request.get("status") in ("integrated", "implemented")
+            and request.get("status") in ("integrated", "implemented", "withdrawn")
         )
     )]
 
@@ -3172,6 +3247,10 @@ def validate_plan_records(
             errors.append("requests registry schema_version must be 1")
         if not positive_integer(registry.get("next_id")):
             errors.append("requests registry next_id must be a positive integer")
+        try:
+            decision_records(registry)
+        except ProjectOSError as error:
+            errors.append(str(error))
         raw_requests = registry.get("requests")
         check_unique_ids(raw_requests, "requests", errors,
                          ("id", "recorded_on", "source_text", "interpretation", "origin_plan", "target_plan", "relation", "status", "gate_ids", "decision"), REQUEST_STATUSES)
@@ -3241,7 +3320,20 @@ def validate_plan_records(
         errors.extend(f"plan {plan['id']} done: {blocker}" for blocker in plan_blockers(plan, contract, requests))
         if contract is not None:
             try:
-                if receipt != completion_record(root, plan, contract, requests, receipt.get("closed_on")):
+                expected = completion_record(root, plan, contract, requests, receipt.get("closed_on"))
+                # Older receipts could include a withdrawn independent successor.
+                # Preserve only recorded entries whose current bytes still match.
+                recorded_ids = {item["id"] for item in receipt.get("requests", [])}
+                legacy = [request for request in requests
+                          if request.get("id") in recorded_ids
+                          and request.get("origin_plan") == plan["id"]
+                          and request.get("target_plan") not in (None, plan["id"])
+                          and request.get("relation") == "independent"
+                          and request.get("status") == "withdrawn"]
+                expected["requests"] += [{"id": request["id"], "sha256": record_hash(request)}
+                                         for request in legacy]
+                expected["requests"].sort(key=lambda item: item["id"])
+                if receipt != expected:
                     errors.append(f"plan {plan['id']!r} completion receipt no longer matches its contract, evidence or scoped requests")
             except (KeyError, TypeError, OSError):
                 errors.append(f"plan {plan['id']!r} completion receipt cannot be verified")
@@ -3307,7 +3399,436 @@ def plan_status(root: Path, plan_id: str | None, as_json: bool, require_ready: b
     return 1 if report["errors"] or require_ready and not report["ready"] else 0
 
 
-def complete_plan(root: Path, plan_id: str, checkpoint: Path, dry_run: bool) -> int:
+def open_plan(root: Path, fields: Any, expected_base: str, dry_run: bool, *, later: bool = False) -> int:
+    """Save the first outstanding condition, its original request and a current handoff together."""
+    required = {"source_text", "outcome", "condition", "target", "next_action"}
+    if not isinstance(fields, dict) or set(fields) != required:
+        raise ProjectOSError("Plan input requires source_text, outcome, condition, target and next_action")
+    for key in sorted(required):
+        value = fields[key]
+        if not isinstance(value, str) or not value.strip() or (key != "source_text" and len(value.splitlines()) != 1):
+            raise ProjectOSError(f"Plan {key} requires text; only source_text can span lines")
+    root = root.resolve()
+    system, _, owners = checkpoint_inputs(root)
+    paths = system["paths"]
+    index_path, requests_path, state_path = (root / paths[key] for key in ("plans", "requests", "state"))
+    reject_symlink_path(root, state_path)
+    previous, _ = read_regular_at_path(state_path)
+    snapshots = dict(owners)
+    handoff_base(root, system, owners, hashlib.sha256(previous).hexdigest(), snapshots, expected_base)
+    index, index_digest = load_json_snapshot(index_path)
+    retain_snapshot(snapshots, index_path, index_digest)
+    prior_body, prior_receipt = verified_checkpoint_body(root, previous, index, owners)
+    if not later and index["execution_state"] != "idle":
+        raise ProjectOSError("A plan is already active. Route this requirement to its contract or schedule separate work.")
+    previous_active = next((plan["id"] for plan in index["plans"] if plan["status"] == "active"), None)
+    registry, registry_digest = load_json_snapshot(requests_path)
+    retain_snapshot(snapshots, requests_path, registry_digest)
+    matches = [r for r in registry["requests"] if r["source_text"] == fields["source_text"]]
+    if matches and (len(matches) != 1 or matches[0]["status"] != "captured"
+                    or matches[0]["origin_plan"] is not None or matches[0]["target_plan"] is not None):
+        raise ProjectOSError("This wording already has a recorded decision. Read its request before changing it.")
+    sequence = index.get("next_id", 1)
+    if not positive_integer(sequence):
+        raise ProjectOSError("The plan index needs a positive next_id before opening another plan")
+    used_ids = {plan["id"] for plan in index["plans"]}
+    while f"{sequence:03d}" in used_ids:
+        sequence += 1
+    plan_id = f"{sequence:03d}"
+    plan_path = index_path.with_name(plan_id + ".md")
+    contract_path = index_path.with_name(plan_id + "-contract.json")
+    for path in (plan_path, contract_path):
+        if path.exists() or path.is_symlink():
+            raise ProjectOSError(f"Plan destination is already occupied: {path.relative_to(root)}")
+    outcome, condition, target, action = (fields[key] for key in ("outcome", "condition", "target", "next_action"))
+    gate = dict(id="acceptance", condition=condition, target=target, evidence_class="verification",
+                status="pending", evidence=[], next_action=action, reason="")
+    contract = dict(schema_version=1, plan_id=plan_id, revision=1, gates=[gate])
+    status = "planned" if later else "active"
+    index["plans"].append(dict(id=plan_id, status=status, outcome=outcome, path=plan_path.relative_to(root).as_posix(),
+                               contract_path=contract_path.relative_to(root).as_posix()))
+    index["next_id"] = sequence + 1
+    if not later:
+        index["execution_state"] = "running"
+        if "active_plan" in index:
+            index["active_plan"] = plan_id
+    if matches:
+        request = matches[0]
+    else:
+        request = dict(id=f"R-{registry['next_id']:03d}", recorded_on=date.today().isoformat(), source_text=fields["source_text"])
+        registry["requests"].append(request)
+        registry["next_id"] += 1
+    decision = f"Awaiting verification: {condition}"
+    if later:
+        decision = f"Scheduled after plan {previous_active}. {action}" if previous_active else f"Scheduled for later. {action}"
+    request.update(interpretation=outcome, origin_plan=previous_active if later else plan_id, target_plan=plan_id,
+                   relation="independent" if later else "same_outcome", status="integrated", gate_ids=[gate["id"]], decision=decision)
+    creates = [(plan_path, f"# Plan {plan_id}\n\n{outcome}\n\n{request['id']} records the original request. The contract holds its outstanding check.\n"),
+               (contract_path, canonical_json(contract))]
+    replacements = [(index_path, canonical_json(index), index_digest), (requests_path, canonical_json(registry), registry_digest)]
+    updated = dict(owners)
+    written_text = {path: text for path, text, _ in replacements}
+    if not later:
+        written_text.update(creates)
+    updated.update((path, hashlib.sha256(text.encode("utf-8")).hexdigest()) for path, text in written_text.items())
+    completed = prior_receipt.get("completed_plan") if later else None
+    body = prior_body if later else (
+        f"# Current checkpoint\n\nUpdated: {date.today().isoformat()}.\nExecution state: running.\nActive plan: {plan_id}.\n"
+        f"Outcome: {outcome}\nVerified: Recorded the request and its pending acceptance condition.\nRemaining: {condition}\nNext action: {action}\n"
+    )
+    validate_checkpoint_body(body, index, completed_plan=completed)
+    state, _ = render_checkpoint(root, body, updated, completed_plan=completed)
+    replacements.append((state_path, state, snapshots[state_path]))
+    if not dry_run:
+        def verify_open() -> None:
+            report = brief_report(root)
+            active_id = (report["active_plan"] or {}).get("id")
+            if report["integrity"] != "PASS" or active_id != (previous_active if later else plan_id):
+                raise ProjectOSError("Opened plan did not produce a current, valid handoff")
+        execute_sync_transaction(root, creates, replacements, after_write=verify_open, preconditions=snapshots)
+    print(json.dumps(dict(plan_id=plan_id, status=status, request_id=request["id"], outcome=outcome, gate=gate,
+                          checkpoint="PREVIEW" if dry_run else "CURRENT"), ensure_ascii=False))
+    return 0
+
+
+def start_planned_work(root: Path, plan_id: str, expected_base: str, dry_run: bool) -> int:
+    """Start the selected deferred task without recreating its requests or checks."""
+    root = root.resolve()
+    system, index, owners = checkpoint_inputs(root)
+    paths = system["paths"]
+    index_path, state_path = (root / paths[key] for key in ("plans", "state"))
+    reject_symlink_path(root, state_path)
+    previous, _ = read_regular_at_path(state_path)
+    snapshots = dict(owners)
+    handoff_base(root, system, owners, hashlib.sha256(previous).hexdigest(), snapshots, expected_base)
+    verified_checkpoint_body(root, previous, index, owners)
+    plans = {p["id"]: p for p in index["plans"]}
+    plan = plans.get(plan_id)
+    if plan is None or plan["status"] != "planned" or not plan.get("contract_path"):
+        raise ProjectOSError("Select a planned task with an acceptance contract")
+    if index["execution_state"] != "idle":
+        raise ProjectOSError("Finish or resolve the active work before starting a planned task")
+    registry, digest = load_json_snapshot(root / paths["requests"])
+    retain_snapshot(snapshots, root / paths["requests"], digest)
+    for request in registry["requests"]:
+        origin = request.get("origin_plan")
+        if (request["target_plan"] == plan_id and request["relation"] == "independent"
+                and request["status"] != "withdrawn" and origin and origin != plan_id
+                and plans[origin]["status"] != "done"):
+            raise ProjectOSError(f"This task was scheduled after unfinished plan {origin}")
+    plan["status"] = "active"
+    index["execution_state"] = "running"
+    if "active_plan" in index:
+        index["active_plan"] = plan_id
+    index_text = canonical_json(index)
+    updated = checkpoint_record_inputs(root, system, index, snapshots, index_text=index_text)
+    errors: list[str] = []
+    contract = validate_contract(root, plan, errors, snapshots)
+    if errors or contract is None:
+        raise ProjectOSError("Cannot start planned work with an invalid acceptance contract")
+    pending = [g for g in contract["gates"] if g["status"] == "pending"]
+    action = pending[0]["next_action"] if pending else "Inspect plan status before closure."
+    remaining = " ".join(" ".join(g["condition"].split()) for g in pending) or "Inspect the recorded checks."
+    outcome = " ".join(plan["outcome"].split())
+    body = (f"# Current checkpoint\n\nUpdated: {date.today().isoformat()}.\nExecution state: running.\n"
+            f"Active plan: {plan_id}.\nOutcome: {outcome}\nVerified: Started the previously planned task.\n"
+            f"Remaining: {remaining}\nNext action: {' '.join(action.split()) or 'Inspect the pending check.'}\n")
+    validate_checkpoint_body(body, index)
+    state, _ = render_checkpoint(root, body, updated)
+    replacements = [(index_path, index_text, snapshots[index_path]), (state_path, state, snapshots[state_path])]
+    result = dict(plan_id=plan_id, status="active", checkpoint="PREVIEW" if dry_run else "CURRENT")
+    if not dry_run:
+        def verify_start() -> None:
+            report = brief_report(root)
+            active = report["active_plan"]
+            if report["integrity"] != "PASS" or not active or active["id"] != plan_id:
+                raise ProjectOSError("Starting planned work did not produce a current handoff")
+            result.update(base=report["base"], pending_gates=active["pending_gates"])
+        execute_sync_transaction(root, [], replacements, after_write=verify_start, preconditions=snapshots)
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+def decision_text(value: Any, label: str, *, multiline: bool = False) -> str:
+    if not isinstance(value, str) or not value.strip() or (not multiline and len(value.splitlines()) != 1):
+        raise ProjectOSError(f"{label} must be non-empty text")
+    return value
+
+
+def decision_records(registry: dict[str, Any]) -> list[dict[str, Any]]:
+    """Older registries have no standing decisions. Never claim a conflicting extension."""
+    records = registry.get("project_os_decisions", [])
+    if not isinstance(records, list):
+        raise ProjectOSError("Invalid project_os_decisions list in the requests registry")
+    seen: set[str] = set()
+    for item in records:
+        if not isinstance(item, dict):
+            raise ProjectOSError("Invalid decision record")
+        ident = decision_text(item.get("id"), "Decision ID")
+        if not re.fullmatch(r"D-[0-9]{3,}", ident) or ident in seen:
+            raise ProjectOSError(f"Invalid or duplicate decision ID: {ident}")
+        seen.add(ident)
+        for key in ("subject", "decision", "source_text"):
+            decision_text(item.get(key), key, multiline=key == "source_text")
+        if item.get("status") not in ("current", "superseded", "withdrawn", "open", "resolved", "deferred", "done", "discussed"):
+            raise ProjectOSError("Invalid standing decision status")
+        if "reason" in item:
+            decision_text(item["reason"], "reason")
+        if item["status"] == "done":
+            decision_text(item.get("result"), "reminder result", multiline=True)
+    by_id = {item["id"]: item for item in records}
+    for item in records:
+        for link in ("replaces", "withdraws"):
+            if link not in item:
+                continue
+            predecessor = item[link]
+            if not isinstance(predecessor, str) or predecessor not in by_id or predecessor == item["id"]:
+                raise ProjectOSError("Invalid decision predecessor")
+            prior = by_id[predecessor]
+            if prior.get("successor") != item["id"] or prior["status"] in ("current", "open", "deferred", "discussed"):
+                raise ProjectOSError("Inconsistent decision history")
+        if "successor" in item:
+            successor = item["successor"]
+            if not isinstance(successor, str) or successor not in by_id or item["id"] not in (
+                by_id[successor].get("replaces"), by_id[successor].get("withdraws")
+            ):
+                raise ProjectOSError("Invalid decision successor")
+    return records
+
+
+def change_active_checks(root, plan, contract, registry, changes, source, snapshots):
+    """Update only the named conditions. Preserve the original evidence when scope changes."""
+    gates = contract_gate_map(contract)
+    previous_checks = copy.deepcopy(contract["gates"])
+    revision = contract["revision"]
+    rid = f"R-{registry['next_id']:03d}"
+    added = []
+    affected = set()
+    touched = set()
+    evidence_paths = []
+    for change in changes:
+        if not isinstance(change, dict):
+            raise ProjectOSError("Each check change must be an object")
+        action = change.get("action")
+        if action not in ("add", "revise", "withdraw", "verify"):
+            raise ProjectOSError("A check action must be add, revise, withdraw or verify")
+        keys = {"action"}
+        if action != "add":
+            keys.add("check")
+        if action in ("add", "revise"):
+            keys.update(("condition", "target", "next_action"))
+        if action == "verify":
+            keys.add("evidence")
+        if set(change) != keys:
+            raise ProjectOSError(f"{action} requires exactly: {', '.join(sorted(keys))}")
+        for key in keys:
+            decision_text(change[key], key)
+        if action == "add":
+            ident = f"{rid}-check-{len(added) + 1}"
+            if ident in gates:
+                raise ProjectOSError("The generated check ID is already occupied")
+            gate = dict(id=ident, status="pending", evidence_class="verification", evidence=[], reason="")
+            contract["gates"].append(gate)
+            gates[ident] = gate
+            added.append(ident)
+        else:
+            ident = change["check"]
+            gate = gates.get(ident)
+            if gate is None or ident in touched or gate["status"] == "not_applicable":
+                raise ProjectOSError(f"Unknown, retired or repeated check: {ident}")
+            if action == "verify" and gate["status"] != "pending":
+                raise ProjectOSError(f"Only pending checks can be verified: {ident}")
+            affected.add(ident)
+        touched.add(ident)
+        if action in ("add", "revise"):
+            gate.update(condition=change["condition"], target=change["target"], next_action=change["next_action"],
+                        status="pending", evidence=[], reason="")
+        elif action == "withdraw":
+            gate.update(status="not_applicable", evidence=[], reason=source, next_action="")
+        else:
+            raw = change["evidence"]
+            path = safe_relative(root, raw)
+            if path is None:
+                raise ProjectOSError("Evidence must name a repository file")
+            reject_symlink_path(root, path)
+            try:
+                data, _ = read_regular_at_path(path)
+            except OSError as error:
+                raise ProjectOSError(f"Cannot read evidence {raw!r}: {error}") from error
+            if not data.strip():
+                raise ProjectOSError("Evidence must describe the observed check")
+            digest = hashlib.sha256(data).hexdigest()
+            retain_snapshot(snapshots, path, digest)
+            evidence_paths.append(path)
+            gate.update(status="verified", next_action="", reason="", evidence=[dict(path=raw, sha256="sha256:" + digest,
+                        checked_on=date.today().isoformat(), target=gate["target"], revision=revision)])
+    scope_changed = any(change["action"] != "verify" for change in changes)
+    if scope_changed:
+        contract["revision"] += 1
+        # Unchanged evidence cannot silently become proof of a new scope.
+        for gate in contract["gates"]:
+            if gate["evidence"] and gate["id"] not in touched:
+                gate.update(status="pending", evidence=[], next_action="Reassess earlier evidence against the revised scope.")
+            for proof in gate["evidence"]:
+                proof["revision"] = contract["revision"]
+    previous_requests = []
+    for request in registry["requests"]:
+        if request["target_plan"] != plan["id"] or request["status"] not in ("integrated", "implemented"):
+            continue
+        ids = request["gate_ids"]
+        before = {key: copy.deepcopy(request[key]) for key in ("id", "decision", "gate_ids", "status")}
+        remaining = [key for key in ids if gates[key]["status"] != "not_applicable"]
+        if not remaining and affected.intersection(ids):
+            request.update(status="withdrawn", decision=source)
+        elif remaining and (affected.intersection(ids) or (scope_changed and request["status"] == "implemented")):
+            if len(remaining) != len(ids):
+                request.update(gate_ids=remaining, decision=source)
+            request["status"] = "implemented" if all(gates[key]["status"] == "verified" for key in remaining) else "integrated"
+        if any(request[k] != val for k, val in before.items()):
+            previous_requests.append(before)
+    linked = [key for key in gates if key in touched and gates[key]["status"] != "not_applicable"]
+    request = dict(id=rid, source_text=source, recorded_on=date.today().isoformat(), interpretation=" ".join(source.split()),
+                   origin_plan=plan["id"], target_plan=plan["id"], relation="same_outcome", gate_ids=linked,
+                   decision=source, status="withdrawn" if not linked else
+                   ("implemented" if all(gates[key]["status"] == "verified" for key in linked) else "integrated"))
+    request["project_os_check_changes"] = {"previous_revision": revision, "changes": changes, "previous_requests": previous_requests,
+                                         "previous_checks": [g for g in previous_checks if g != gates[g["id"]]]}
+    registry["requests"].append(request)
+    registry["next_id"] += 1
+    return rid, evidence_paths
+
+
+def record_decision(root: Path, fields: Any, expected_base: str, preview: bool) -> int:
+    if not isinstance(fields, dict):
+        raise ProjectOSError("Decision input must be an object")
+    finishing = "finished" in fields
+    if finishing:
+        if set(fields) != {"finished", "result"}:
+            raise ProjectOSError("Supply the reminder ID in finished and the observed result")
+        ident = decision_text(fields["finished"], "finished")
+        result = decision_text(fields["result"], "result", multiline=True)
+    else:
+        source = decision_text(fields.get("source_text"), "source_text", multiline=True)
+    root = root.resolve()
+    system, index, owners = checkpoint_inputs(root)
+    paths = system["paths"]
+    registry_path, state_path = (root / paths[key] for key in ("requests", "state"))
+    registry, digest = load_json_snapshot(registry_path)
+    snapshots = dict(owners)
+    retain_snapshot(snapshots, registry_path, digest)
+    records = decision_records(registry)
+    reject_symlink_path(root, state_path)
+    previous, _ = read_regular_at_path(state_path)
+    body, receipt = verified_checkpoint_body(root, previous, index, owners)
+    current = handoff_base(root, system, owners, hashlib.sha256(previous).hexdigest(), snapshots)
+    key = record_hash([str(expected_base), fields])
+    if current != expected_base:
+        last = registry.get("project_os_last_decision")
+        if isinstance(last, dict) and last.get("operation") == key and isinstance(last.get("record"), str):
+            print(json.dumps(dict(record=last["record"], already_saved=True, checkpoint="CURRENT")))
+            return 0
+        raise ProjectOSError("Handoff base changed. Inspect the current decisions before writing.")
+    replacements = []
+    active = next((p for p in index["plans"] if p["status"] == "active"), None)
+    if finishing:
+        entry = next((item for item in records if item["id"] == ident), None)
+        if entry is None or entry["status"] != "deferred":
+            raise ProjectOSError("Finish an outstanding reminder by the ID from the brief")
+        entry.update(status="done", result=result)
+        if not active and not system.get("active_program"):
+            outstanding = [item["id"] for item in records if item["status"] == "deferred"]
+            remaining = ("Outstanding reminders: " + ", ".join(outstanding) + ". " if outstanding else "")
+            remaining += "Review the previous handoff for unrelated obligations."
+            history_marker = "Previous handoff (historical, reconcile outstanding obligations): "
+            previous_history = next((line[len(history_marker):] for line in body.splitlines()
+                                     if line.startswith(history_marker)), None)
+            history = previous_history if previous_history is not None else " | ".join(
+                line.strip() for line in body.splitlines() if line.strip())
+            body = (f"# Current checkpoint\n\nUpdated: {date.today().isoformat()}.\n"
+                    f"Execution state: idle.\nActive plan: none.\n"
+                    f"Outcome: Finished reminder {ident}: {' '.join(entry['subject'].split())}\n"
+                    f"Verified: {' '.join(result.split())}\nRemaining: {remaining}\n"
+                    "Next action: Review prior obligations and outstanding reminders.\n"
+                    f"{history_marker}{history}\n")
+    elif "checks" in fields:
+        if set(fields) != {"source_text", "checks"} or not isinstance(fields["checks"], list) or not fields["checks"]:
+            raise ProjectOSError("Supply source_text and a non-empty checks list")
+        if not active or not active.get("contract_path"):
+            raise ProjectOSError("Use plan open for the first pending condition")
+        contract_path = root / active["contract_path"]
+        errors: list[str] = []
+        contract = validate_contract(root, active, errors, snapshots)
+        if errors or contract is None:
+            raise ProjectOSError("Invalid contract: " + " ".join(errors))
+        ident, evidence = change_active_checks(root, active, contract, registry, fields["checks"], source, snapshots)
+        if any(p in (contract_path, registry_path, state_path) for p in evidence):
+            raise ProjectOSError("Evidence must be independent of the records being changed")
+        replacements.append((contract_path, canonical_json(contract), snapshots[contract_path]))
+        pending = [g for g in contract["gates"] if g["status"] == "pending"]
+        old_action = re.search(r"^Next action: (.+)$", body, re.MULTILINE)
+        actions = [g["next_action"] for g in pending]
+        next_action = old_action[1] if old_action and old_action[1] in actions else next(iter(actions), "Inspect the plan status and remaining requests before closure.")
+        body = (f"# Current checkpoint\n\nUpdated: {date.today().isoformat()}.\nExecution state: running.\nActive plan: {active['id']}.\n"
+                f"Outcome: {active['outcome']}\nVerified: Recorded {ident}.\nRemaining: {len(pending)} pending checks.\nNext action: {next_action}\n")
+    else:
+        later = "later" in fields
+        if later:
+            if set(fields) != {"source_text", "later"}:
+                raise ProjectOSError("Supply later and the original source_text for a reminder")
+            summary = decision_text(fields["later"], "later")
+            fields = dict(subject=summary, decision=summary, source_text=source)
+        allowed = {"source_text", "subject", "decision", "reason", "replaces", "withdraws", "question", "discussion"}
+        if set(fields) - allowed or ("replaces" in fields and "withdraws" in fields):
+            raise ProjectOSError("Supply subject, decision, source_text and optionally replaces or withdraws")
+        question = fields.get("question", False)
+        if type(question) != bool or (question and ("replaces" in fields or "withdraws" in fields)):
+            raise ProjectOSError("Save an open question without changing an existing decision")
+        discussion = fields.get("discussion", False)
+        if type(discussion) != bool or (discussion and (question or "replaces" in fields or "withdraws" in fields)):
+            raise ProjectOSError("Save a discussion separately from a question or change to a decision")
+        subject = decision_text(fields.get("subject"), "subject")
+        decision = decision_text(fields.get("decision"), "decision")
+        ident = f"D-{max((int(r['id'][2:]) for r in records), default=0) + 1:03d}"
+        item = dict(id=ident, subject=subject, decision=decision, source_text=source,
+                    status="open" if question else ("withdrawn" if "withdraws" in fields else "current"), recorded_on=date.today().isoformat())
+        if "reason" in fields:
+            item["reason"] = decision_text(fields["reason"], "reason")
+        if discussion:
+            item["status"] = "discussed"
+        if later:
+            item["status"] = "deferred"
+        for link in ("replaces", "withdraws"):
+            if link in fields:
+                predecessor = decision_text(fields[link], link)
+                prior = next((r for r in records if r["id"] == predecessor), None)
+                if prior is None or prior["status"] not in ("current", "open", "deferred", "discussed"):
+                    raise ProjectOSError("Change a current decision by its exact ID from the brief")
+                prior.update(status="resolved" if prior["status"] in ("open", "discussed") else ("superseded" if link == "replaces" else "withdrawn"), successor=ident)
+                item[link] = prior["id"]
+        registry.setdefault("project_os_decisions", []).append(item)
+    last = registry.get("project_os_last_decision")
+    if "project_os_last_decision" in registry and (not isinstance(last, dict) or set(last) != {"operation", "record"}
+            or not isinstance(last["operation"], str) or not FULL_SHA256_PATTERN.fullmatch(last["operation"])
+            or not isinstance(last["record"], str)):
+        raise ProjectOSError("The requests registry already uses project_os_last_decision for other data")
+    registry["project_os_last_decision"] = {"operation": key, "record": ident}
+    replacements.append((registry_path, canonical_json(registry), digest))
+    updated = dict(owners)
+    for path, content, _ in replacements:
+        updated[path] = hashlib.sha256(content.encode()).hexdigest()
+    validate_checkpoint_body(body, index, completed_plan=receipt.get("completed_plan"))
+    state, _ = render_checkpoint(root, body, updated, completed_plan=receipt.get("completed_plan"))
+    replacements.append((state_path, state, snapshots[state_path]))
+    if not preview:
+        def verify_saved():
+            if brief_report(root)["integrity"] != "PASS":
+                raise ProjectOSError("The recorded decision did not produce a current handoff")
+        execute_sync_transaction(root, [], replacements, preconditions=snapshots, after_write=verify_saved)
+    print(json.dumps(dict(record=ident, checkpoint="PREVIEW" if preview else "CURRENT"), ensure_ascii=False))
+    return 0
+
+
+def complete_plan(root: Path, plan_id: str, checkpoint: Path, dry_run: bool, expected_base: str | None = None) -> int:
     root = root.resolve()
     if check_project(root) != 0:
         raise ProjectOSError("Plan complete requires a clean structural check")
@@ -3351,7 +3872,10 @@ def complete_plan(root: Path, plan_id: str, checkpoint: Path, dry_run: bool) -> 
     assert state_path is not None and index_path is not None
     state_bytes, _ = read_regular_at_path(state_path)
     state_digest = hashlib.sha256(state_bytes).hexdigest()
-    snapshots[state_path] = state_digest
+    retain_snapshot(snapshots, state_path, state_digest)
+    if expected_base is not None:
+        owners = checkpoint_record_inputs(root, system, index, snapshots)
+        handoff_base(root, system, owners, state_digest, snapshots, expected_base)
     draft_identity = (draft_details.st_dev, draft_details.st_ino)
     if checkpoint == state_path or checkpoint == index_path or checkpoint in snapshots or any(
         (path.stat().st_dev, path.stat().st_ino) == draft_identity for path in snapshots
@@ -3398,6 +3922,7 @@ def complete_plan(root: Path, plan_id: str, checkpoint: Path, dry_run: bool) -> 
 
 
 CHECKPOINT_RECEIPT_PREFIX = "<!-- project-os-checkpoint: "
+CHECKPOINT_RECEIPT_MISMATCH = "Checkpoint receipt is stale or changed; reconcile the current record owners"
 
 
 def checkpoint_record_inputs(
@@ -3426,6 +3951,26 @@ def checkpoint_record_inputs(
             raw_path == paths["plans"] and index_text is not None
         ) else digest
     return records
+
+
+def handoff_base(
+    root: Path, system: dict[str, Any], owners: dict[Path, str], state_digest: str,
+    snapshots: dict[Path, str], expected: str | None = None,
+) -> str:
+    """Bind the bytes used for a new decision independently of the old receipt."""
+    context = safe_relative(root, system["paths"]["context"])
+    state = safe_relative(root, system["paths"]["state"])
+    assert context is not None and state is not None
+    reject_symlink_path(root, context)
+    content, _ = read_regular_at_path(context)
+    context_digest = hashlib.sha256(content).hexdigest()
+    inputs = {**owners, context: context_digest, state: state_digest}
+    for path, digest in inputs.items():
+        retain_snapshot(snapshots, path, digest)
+    token = record_hash({path.relative_to(root).as_posix(): digest for path, digest in inputs.items()})
+    if expected is not None and expected != token:
+        raise ProjectOSError("Handoff base changed. Read brief and the changed records, then reconcile your result before saving.")
+    return token
 
 
 def checkpoint_inputs(root: Path) -> tuple[dict[str, Any], dict[str, Any], dict[Path, str]]:
@@ -3502,6 +4047,55 @@ def render_checkpoint(
     return written, receipt
 
 
+def parse_checkpoint_body(content: bytes, index: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    text = content.decode("utf-8")
+    if len(text.splitlines()) > 80:
+        raise ProjectOSError("Checkpoint exceeds 80 lines")
+    matches = list(re.finditer(r"^" + re.escape(CHECKPOINT_RECEIPT_PREFIX) + r"(.+) -->\n?\Z", text, re.MULTILINE))
+    if len(matches) != 1 or text.count(CHECKPOINT_RECEIPT_PREFIX) != 1:
+        raise ProjectOSError("Checkpoint has no unique helper receipt; write a current checkpoint")
+    body = text[:matches[0].start()].removesuffix("\n")
+    receipt = json.loads(matches[0][1])
+    if not isinstance(receipt, dict):
+        raise ProjectOSError("Checkpoint receipt must contain an object")
+    completed_plan = receipt.get("completed_plan")
+    if completed_plan is not None and not isinstance(completed_plan, str):
+        raise ProjectOSError("Checkpoint completed_plan must be a plan ID")
+    validate_checkpoint_body(body, index, completed_plan=completed_plan)
+    return body, receipt
+
+
+def verified_checkpoint_body(
+    root: Path, content: bytes, index: dict[str, Any], owners: dict[Path, str],
+) -> tuple[str, dict[str, Any]]:
+    body, receipt = parse_checkpoint_body(content, index)
+    if receipt != checkpoint_receipt(root, body, owners, completed_plan=receipt.get("completed_plan")):
+        raise ProjectOSError(CHECKPOINT_RECEIPT_MISMATCH)
+    return body, receipt
+
+
+def checkpoint_input_changes(
+    root: Path, content: bytes, index: dict[str, Any], owners: dict[Path, str], authority: dict[Path, str],
+) -> dict[str, Any]:
+    """Reconstruct a prior base only when the receipt differs by known input hashes alone."""
+    body, receipt = parse_checkpoint_body(content, index)
+    expected = checkpoint_receipt(root, body, owners, completed_plan=receipt.get("completed_plan"))
+    recorded = receipt.get("inputs")
+    if (not isinstance(recorded, list) or len(recorded) != len(expected["inputs"])
+            or type(receipt.get("schema_version")) is not int or {**receipt, "inputs": expected["inputs"]} != expected):
+        return {}
+    previous = {path.relative_to(root).as_posix(): digest for path, digest in authority.items()}
+    changed = []
+    for old, current in zip(recorded, expected["inputs"]):
+        if (not isinstance(old, dict) or set(old) != {"path", "sha256"} or old["path"] != current["path"]
+                or not isinstance(old["sha256"], str) or not FULL_SHA256_PATTERN.fullmatch(old["sha256"])):
+            return {}
+        previous[current["path"]] = old["sha256"].removeprefix("sha256:")
+        if old["sha256"] != current["sha256"]:
+            changed.append(current["path"])
+    return {"changed_inputs": changed, "previous_base": record_hash(previous)} if changed else {}
+
+
 def checkpoint_report(root: Path) -> dict[str, Any]:
     root = root.resolve()
     report: dict[str, Any] = {"checkpoint": "STALE", "errors": []}
@@ -3511,22 +4105,7 @@ def checkpoint_report(root: Path) -> dict[str, Any]:
         assert state_path is not None
         reject_symlink_path(root, state_path)
         content, _ = read_regular_at_path(state_path)
-        text = content.decode("utf-8")
-        if len(text.splitlines()) > 80:
-            raise ProjectOSError("Checkpoint exceeds 80 lines")
-        matches = list(re.finditer(r"^" + re.escape(CHECKPOINT_RECEIPT_PREFIX) + r"(.+) -->\n?\Z", text, re.MULTILINE))
-        if len(matches) != 1 or text.count(CHECKPOINT_RECEIPT_PREFIX) != 1:
-            raise ProjectOSError("Checkpoint has no unique helper receipt; write a current checkpoint")
-        body = text[:matches[0].start()].removesuffix("\n")
-        receipt = json.loads(matches[0][1])
-        if not isinstance(receipt, dict):
-            raise ProjectOSError("Checkpoint receipt must contain an object")
-        completed_plan = receipt.get("completed_plan")
-        if completed_plan is not None and not isinstance(completed_plan, str):
-            raise ProjectOSError("Checkpoint completed_plan must be a plan ID")
-        validate_checkpoint_body(body, index, completed_plan=completed_plan)
-        if receipt != checkpoint_receipt(root, body, snapshots, completed_plan=completed_plan):
-            raise ProjectOSError("Checkpoint receipt is stale or changed; reconcile the current record owners")
+        _, receipt = verified_checkpoint_body(root, content, index, snapshots)
         for path, digest in {**snapshots, state_path: hashlib.sha256(content).hexdigest()}.items():
             reject_symlink_path(root, path)
             current, _ = read_regular_at_path(path)
@@ -3550,11 +4129,154 @@ def checkpoint_check(root: Path, as_json: bool = False) -> int:
     return 1 if report["errors"] else 0
 
 
-def brief_report(root: Path) -> dict[str, Any]:
-    """Reduce validated records to routing facts, never to overall readiness."""
+def relevant_history(root: Path, paths, standing, requests, active, contract, query: str, snapshots):
+    def words(text):
+        return set(re.findall(r"[^\W_]+", text.casefold()))
+
+    terms = words(query)
+    if not terms:
+        raise ProjectOSError("Give a component, path or search phrase")
+    # A filename tells us its language and sometimes its operation. Neither fact
+    # alone is a reason to recommend every past issue in that language.
+    languages = {"py": "python", "ts": "typescript", "tsx": "typescript", "js": "javascript",
+                 "jsx": "javascript", "swift": "swift", "rs": "rust", "go": "go"}
+    filenames = re.findall(r"[\w.-]+\.([a-z0-9]+)\b", query.casefold())
+    language = {languages[ext] for ext in filenames if ext in languages}
+    language.update(terms & set(languages.values()))
+    operations = {
+        "read": {"read", "reads", "reading", "show", "inspect", "list", "get", "чтение", "чтения", "прочитать", "показать", "читать"},
+        "export": {"export", "exporting", "экспорт", "экспорта", "экспортировать"},
+        "import": {"import", "importing", "импорт", "импорта", "импортировать"},
+    }
+    requested_operations = {name: aliases for name, aliases in operations.items() if terms & aliases}
+    filename_only = bool(re.fullmatch(r"[\w./-]+\.\w+", query.strip()))
+    if len(terms) > 1:
+        terms = terms.difference({"src", "docs", "md", "json", *languages}) or terms
+
+    decision_keys = ("id", "subject", "decision", "source_text", "reason", "result", "replaces", "withdraws", "successor")
+    decisions = {record["id"]: record for record in standing}
+    ranked = {}
+
+    def make_match(kind, path, record, fields, matches):
+        details = dict(fields)
+        shortened = []
+        for key, value in fields.items():
+            if isinstance(value, str) and len(value) > 500:
+                details[key] = value[:500] + "…"
+            elif isinstance(value, list) and len(value) > 8:
+                details[key] = value[:8]
+            else:
+                continue
+            shortened.append(key)
+        if kind == "decision" and ("replaces" in record or "withdraws" in record):
+            details.setdefault("reason", None)
+        row = dict(kind=kind, path=path, id=record["id"], status=record["status"], matched=sorted(matches), details=details)
+        if shortened:
+            row["read_full_record"] = {"fields": shortened, "instruction": "Read this ID in the named file before acting on the shortened fields."}
+        return row
+
+    def consider(kind, path, record, keys):
+        fields = {key: record[key] for key in keys if record.get(key)}
+        vocabulary = words(" ".join(str(value) for value in fields.values()))
+        matches = terms & vocabulary
+        score = len(matches)
+        same_operations = sorted(name for name, aliases in requested_operations.items() if vocabulary & aliases)
+        scoped_operation = bool(same_operations and language & vocabulary)
+        if scoped_operation:
+            matches.update(language & vocabulary)
+            score += 2
+        elif filename_only and score == 1:
+            # A stray word in prose (e.g. "version" on artwork) is not a file match.
+            anchors = words(" ".join(str(fields.get(key, "")) for key in ("subject", "target", "applies_to", "observation")))
+            basename = Path(query.strip()).name.casefold()
+            if not matches & anchors and not any(basename in str(value).casefold() for value in fields.values()):
+                return
+        if not matches:
+            return
+        row = make_match(kind, path, record, fields, matches)
+        if scoped_operation:
+            row["related_operations"] = same_operations
+        ranked[kind, path, record["id"]] = (score, row)
+
+    for record in decisions.values():
+        consider("decision", paths["requests"], record, decision_keys)
+    for record in requests:
+        consider("request", paths["requests"], record, ("id", "source_text", "interpretation", "decision", "target_plan", "gate_ids"))
+    if active and contract:
+        for gate in contract["gates"]:
+            consider("check", active["contract_path"], gate, ("id", "target", "condition", "reason", "next_action"))
+    sources = [(paths["findings"], "findings", "finding"),
+               *((name, "entries", "lesson") for name in [*paths.get("project_knowledge", []), paths["reusable_knowledge"]])]
+    for name, key, kind in sources:
+        path = root / name
+        reject_symlink_path(root, path)
+        if kind == "lesson" and path.suffix != ".json":
+            content, _ = read_regular_at_path(path)
+            retain_snapshot(snapshots, path, hashlib.sha256(content).hexdigest())
+            for number, line in enumerate(content.decode("utf-8").splitlines(), 1):
+                if line.strip() and set(re.findall(r"[^\W_]+", line.casefold())) & terms:
+                    consider("project note", name, {"id": f"line-{number}", "status": "recorded", "text": line}, ("text",))
+                    break
+            continue
+        data, digest = load_json_snapshot(path)
+        retain_snapshot(snapshots, path, digest)
+        for record in data[key]:
+            if kind == "lesson" and record["status"] != "active":
+                continue
+            consider(kind, name, record, ("id", "title", "observation", "cause", "impact", "resolution", "required_check",
+                                          "applies_to", "trigger", "mechanism", "prevention", "verification", "boundaries", "evidence"))
+
+    # Propagate a match through explicit links even if every word changed. Memoize
+    # shared tails so looking up a long history stays linear in the number of links.
+    endpoints = {}
+    for (kind, path, ident), (score, row) in list(ranked.items()):
+        if kind != "decision" or "successor" not in decisions[ident]:
+            continue
+        trail = set()
+        end = ident
+        while end not in endpoints and "successor" in decisions[end]:
+            if end in trail:
+                raise ProjectOSError("Cycle in decision successors")
+            trail.add(end)
+            end = decisions[end]["successor"]
+        end = endpoints.get(end, end)
+        endpoints.update(dict.fromkeys(trail, end))
+        terminal = decisions[end]
+        key = (kind, path, end)
+        if key not in ranked:
+            fields = {k: terminal[k] for k in decision_keys if terminal.get(k)}
+            ranked[key] = (score, make_match(kind, path, terminal, fields, []))
+        old_score, current = ranked[key]
+        ranked[key] = (max(score, old_score), current)
+        row["latest"] = end
+
+    ordered = sorted(ranked.values(), key=lambda pair: (-pair[0], "latest" in pair[1], pair[1]["path"], pair[1]["id"]))
+    rows = [row for _, row in ordered]
+    current = next((r for r in rows if r["kind"] == "decision" and r["status"] == "current"), None)
+    question = next((r for r in rows if r["status"] in ("open", "needs_clarification")), None)
+    discussion = next((r for r in rows if r["kind"] == "decision" and r["status"] == "discussed"), None)
+    if question:
+        context = "open_question"
+    elif current:
+        context = "recorded_decision"
+    elif discussion:
+        context = "discussion_only"
+    else:
+        context = "no_matching_decision"
+
+    # Reserve space for the records behind the summary. Fill the rest by
+    # relevance and keep the original ranking of the selected rows.
+    required = [r for r in (question, current or discussion) if r is not None]
+    remaining = (r for r in rows if r not in required)
+    visible = required + list(islice(remaining, 5 - len(required)))
+    return dict(query=query, total=len(rows), matches=[r for r in rows if r in visible], decision_context=context)
+
+
+def brief_report(root: Path, *, task: bool = False, request_history: bool = False, topic: str | None = None) -> dict[str, Any]:
+    """Inspect routing facts or the request registry from a single checked snapshot."""
     root = root.resolve()
     report: dict[str, Any] = {
-        "schema_version": 1, "integrity": "FAIL", "errors": [],
+        "schema_version": 1, "integrity": "FAIL", "errors": [], "base": None,
         "structure": "FAIL", "checkpoint": {"status": "UNAVAILABLE", "errors": []},
         "records_available": False, "mode": None, "execution_state": None, "active_plan": None,
         "unresolved_requests": [], "other_plans": [], "counts": {},
@@ -3576,11 +4298,15 @@ def brief_report(root: Path) -> dict[str, Any]:
                                 if line.startswith("error: ")]
             if not report["errors"]:
                 report["errors"] = [output.getvalue().strip() or "Structural check failed"]
-            return report
+            if not request_history:
+                return report
+            return {"integrity": "FAIL", "checkpoint": "UNAVAILABLE", "errors": report["errors"],
+                    "base": None, "path": None, "requests": None, "decisions": None}
         report["structure"] = "PASS"
         system = require_current_system(root, snapshots)
         errors: list[str] = []
-        index, _, requests = validate_plan_records(root, system, errors, snapshots)
+        registry, _ = read_plan_input(root, system["paths"]["requests"], "requests registry", errors, snapshots)
+        index, contracts, requests = validate_plan_records(root, system, errors, snapshots, requests_value=registry)
         if errors:
             raise ProjectOSError("Brief inputs are invalid: " + "; ".join(errors))
         paths = system["paths"]
@@ -3597,6 +4323,8 @@ def brief_report(root: Path) -> dict[str, Any]:
         reject_symlink_path(root, state)
         state_bytes, _ = read_regular_at_path(state)
         retain_snapshot(snapshots, state, hashlib.sha256(state_bytes).hexdigest())
+        owners = checkpoint_record_inputs(root, system, index, snapshots)
+        base = handoff_base(root, system, owners, snapshots[state], snapshots)
         checkpoint = checkpoint_report(root)
         if checkpoint["checkpoint"] == "CURRENT":
             for item in checkpoint["receipt"]["inputs"]:
@@ -3624,35 +4352,145 @@ def brief_report(root: Path) -> dict[str, Any]:
                 "gate_counts": {value: sum(gate["status"] == value for gate in gates)
                                 for value in ("pending", "verified", "not_applicable")},
             }
+            if status["errors"]:
+                base = None
             report["errors"].extend(status["errors"])
             read_next.extend(active[key] for key in ("path", "contract_path") if active.get(key))
         unresolved = [request for request in requests if request["status"] not in ("implemented", "withdrawn")]
         other = [plan for plan in plans if plan["status"] in ("planned", "blocked")]
+        standing = decision_records(registry)
+        reminders = [{key: item[key] for key in ("id", "subject", "source_text")}
+                     for item in standing if item["status"] == "deferred"]
+        if reminders:
+            report["reminders"] = reminders
+        task_route = None
+        if task and not report["errors"] and system["mode"] == "standard" and index["execution_state"] == "idle" and not active:
+            if not (unresolved or other or any(d["status"] == "open" for d in standing)):
+                task_route = "reminders" if reminders else "bounded"
+            elif (len(other) == 1 and other[0]["status"] == "planned" and other[0].get("contract_path")
+                  and len(unresolved) == 1 and unresolved[0]["target_plan"] == other[0]["id"]
+                  and unresolved[0]["status"] == "integrated" and unresolved[0]["relation"] == "independent"
+                  and not unresolved[0]["origin_plan"] and not standing):
+                task_route = "scheduled"
+        if task_route:
+            workflow = root / ".agents/WORKFLOW.md"
+            reject_symlink_path(root, workflow)
+            workflow_bytes, _ = read_regular_at_path(workflow)
+            retain_snapshot(snapshots, workflow, hashlib.sha256(workflow_bytes).hexdigest())
+            if workflow_bytes != (CORE_TEMPLATE / ".agents/WORKFLOW.md").read_bytes():
+                task_route = None
+        context_path = safe_relative(root, paths["context"])
+        task_context = None
+        history = None
+        if topic is not None and not report["errors"]:
+            history = relevant_history(root, paths, standing, requests, active, contracts.get(active["id"]) if active else None, topic, snapshots)
         # Recheck the actual bytes used by the summary, including contract proof.
         for path, digest in snapshots.items():
             reject_symlink_path(root, path)
             content, _ = read_regular_at_path(path)
             if hashlib.sha256(content).hexdigest() != digest:
                 raise ProjectOSError(f"Brief input changed during inspection: {path.relative_to(root)}")
+            if task_route and path == context_path:
+                task_context = content.decode("utf-8")
+        if history is not None:
+            result = {"integrity": "PASS", "checkpoint": {"status": "CURRENT"}, "base": base,
+                      "active_plan": active["id"] if active else None, "program": program_path.relative_to(root).as_posix() if program_path else None,
+                      "history": history}
+            if other:
+                result["scheduled_work"] = {
+                    "total": len(other), "index": paths["plans"],
+                    "plans": [{key: p.get(key) for key in ("id", "status", "outcome", "contract_path")} for p in other[:5]],
+                }
+            if reminders:
+                result["reminders"] = reminders
+            return result
+        if topic is not None:
+            report["history"] = None
+        if standing:
+            report["recent_decisions"] = standing[-5:]
+            report["open_questions"] = [item for item in standing if item["status"] == "open"]
+        if task_route and task_context is not None:
+            task_result = {
+                "schema_version": 1, "route": task_route, "integrity": "PASS", "checkpoint": {"status": "CURRENT"},
+                "base": base, "context": task_context,
+                "handoff": state_bytes.decode("utf-8").split("\n" + CHECKPOINT_RECEIPT_PREFIX, 1)[0],
+            }
+            if reminders:
+                task_result["reminders"] = reminders
+            if task_route == "scheduled":
+                task_result.update(plan_id=other[0]["id"], request=unresolved[0],
+                                   gates=contracts[other[0]["id"]]["gates"])
+            return task_result
+        if base and report["errors"] == ["Checkpoint: " + CHECKPOINT_RECEIPT_MISMATCH]:
+            assert context_path is not None
+            authority = {context_path: snapshots[context_path], state: snapshots[state]}
+            report["checkpoint"].update(checkpoint_input_changes(root, state_bytes, index, owners, authority))
         report.update(
             records_available=True, mode=system["mode"], execution_state=index["execution_state"], active_plan=active_summary,
             unresolved_requests=unresolved,
             other_plans=[{key: plan.get(key) for key in ("id", "status", "outcome", "path", "contract_path")}
                          for plan in other],
             counts={"plans": len(plans), "requests": len(requests), "unresolved_requests": len(unresolved)},
+            base=base,
             record_paths=record_paths,
             read_next=list(dict.fromkeys(read_next)),
         )
         report["integrity"] = "PASS" if not report["errors"] else "FAIL"
     except (ProjectOSError, OSError, UnicodeError, ValueError) as error:
         report["errors"].append(str(error))
+    if request_history:
+        return {"integrity": report["integrity"], "checkpoint": report["checkpoint"]["status"], "errors": report["errors"],
+                "base": report["base"], "path": report["record_paths"].get("requests"),
+                "requests": requests if report["records_available"] else None,
+                "decisions": decision_records(registry) if report["records_available"] else None}
     return report
 
 
-def project_brief(root: Path, as_json: bool = False) -> int:
-    report = brief_report(root)
-    if as_json:
-        print(json.dumps(report, indent=2, ensure_ascii=False))
+class SavedBase(str):
+    """A validated base read from a helper-owned, single-use temporary file."""
+
+    path: Path
+    identity: tuple[int, int]
+
+
+def finish_base(status: int, base: str | None, preview: bool = False) -> int:
+    if status == 0 and not preview and isinstance(base, SavedBase):
+        try:
+            directory_fd = os.open(base.path.parent, os.O_DIRECTORY | os.O_RDONLY)
+            try:
+                unlink_owned_at(directory_fd, base.path.name, base.identity)
+            finally:
+                os.close(directory_fd)
+        except OSError as error:
+            print(f"Temporary base cleanup: {error}", file=sys.stderr)
+    return status
+
+
+def project_brief(
+    root: Path, as_json: bool = False, *, task: bool = False, after_edit: str | None = None, save_base: bool = False, topic: str | None = None,
+) -> int:
+    report = brief_report(root, task=task, topic=topic)
+    status = 0 if report["integrity"] == "PASS" else 1
+    if after_edit is not None:
+        checkpoint = report["checkpoint"]
+        changed = checkpoint.get("changed_inputs", [])
+        current = report["integrity"] == "PASS" and report["base"] == after_edit
+        known_edits = (report["errors"] == ["Checkpoint: " + CHECKPOINT_RECEIPT_MISMATCH]
+                       and checkpoint.get("previous_base") == after_edit and bool(changed))
+        if current or known_edits:
+            report = {"checkpoint": checkpoint["status"], "changed_inputs": changed, "base": report["base"]}
+            status = 0
+        else:
+            errors = [*report["errors"], "Cannot trace these records to your starting base. Inspect the affected records before saving."]
+            report = {"checkpoint": checkpoint["status"], "base": None, "errors": errors, "read_next": report["read_next"]}
+            status = 1
+    if save_base and report["base"] is not None:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix="project-os-base-", suffix=".json", delete=False) as saved:
+            json.dump({"project_os_temporary_base": 1, "base": report["base"]}, saved)
+        # The short reference is what the next writer needs, even in a large brief.
+        report = {"base_ref": "@" + saved.name, **report}
+    if as_json or task or topic is not None or after_edit is not None or save_base:
+        print(json.dumps(report, indent=None if after_edit is not None else 2, ensure_ascii=False))
     else:
         print(f"Record integrity: {report['integrity']}; checkpoint: {report['checkpoint']['status']}")
         if report["records_available"]:
@@ -3671,17 +4509,10 @@ def project_brief(root: Path, as_json: bool = False) -> int:
             print("error: " + error)
         for path in report["read_next"]:
             print("read: " + path)
-    return 0 if report["integrity"] == "PASS" else 1
+    return finish_base(status, after_edit) if save_base else status
 
 
-def write_checkpoint(root: Path, draft_path: Path, dry_run: bool) -> int:
-    root = root.resolve()
-    system, index, snapshots = checkpoint_inputs(root)
-    state_path = safe_relative(root, system["paths"]["state"])
-    assert state_path is not None
-    reject_symlink_path(root, state_path)
-    state_bytes, _ = read_regular_at_path(state_path)
-    state_digest = hashlib.sha256(state_bytes).hexdigest()
+def read_checkpoint_draft(root: Path, draft_path: Path, owners: Iterable[Path]) -> tuple[str, Callable[[], None]]:
     draft_path = draft_path.absolute()
     if draft_path.is_relative_to(root):
         reject_symlink_path(root, draft_path)
@@ -3692,7 +4523,7 @@ def write_checkpoint(root: Path, draft_path: Path, dry_run: bool) -> int:
     content, details = read_regular_at_path(draft_path)
     draft_digest = hashlib.sha256(content).hexdigest()
     draft_identity = (details.st_dev, details.st_ino)
-    for path in [state_path, *snapshots]:
+    for path in owners:
         owner_details = path.stat()
         if draft_identity == (owner_details.st_dev, owner_details.st_ino):
             raise ProjectOSError("Checkpoint draft must be separate from Project OS record owners")
@@ -3700,15 +4531,6 @@ def write_checkpoint(root: Path, draft_path: Path, dry_run: bool) -> int:
         body = content.decode("utf-8").rstrip("\n") + "\n"
     except UnicodeError as error:
         raise ProjectOSError("Checkpoint must be UTF-8") from error
-    validate_checkpoint_body(body, index)
-    written, receipt = render_checkpoint(root, body, snapshots)
-    replacements = [(state_path, written, state_digest)]
-    print(json.dumps({"checkpoint": body, "receipt": receipt}, indent=2, ensure_ascii=False))
-    print_transaction_preview(root, [], replacements)
-    if dry_run:
-        print("dry-run: no files written")
-        return 0
-
     def verify_draft() -> None:
         reject_symlink_path(Path(draft_path.anchor), draft_path)
         current, current_details = read_regular_at_path(draft_path)
@@ -3717,13 +4539,93 @@ def write_checkpoint(root: Path, draft_path: Path, dry_run: bool) -> int:
         ) != draft_identity:
             raise ProjectOSError("Checkpoint draft changed during operation")
 
-    def validate_write() -> None:
-        require_passing_check(root, "Checkpoint")
-        verify_draft()
+    return body, verify_draft
 
-    verify_draft()
+
+def short_checkpoint(root: Path, system: dict[str, Any], index: dict[str, Any], fields: Any,
+                     previous: bytes, snapshots: dict[Path, str]) -> str:
+    keys = ("outcome", "verified", "remaining", "next_action")
+    if not isinstance(fields, dict) or set(fields) != set(keys):
+        raise ProjectOSError("Checkpoint input requires outcome, verified, remaining and next_action")
+    for key in keys:
+        value = fields[key]
+        if not isinstance(value, str) or not value.strip() or len(value.splitlines()) != 1 or value != value.strip():
+            raise ProjectOSError(f"Checkpoint {key} must be one non-empty, trimmed line")
+    active = next((plan for plan in index["plans"] if plan["status"] == "active"), None)
+    remaining, next_action = fields["remaining"], fields["next_action"]
+    if active:
+        status = plan_status_report(root, active["id"], snapshots)
+        if status["errors"]:
+            raise ProjectOSError("Invalid active plan: " + "; ".join(status["errors"]))
+        blockers = [" ".join(item.split()) for item in status["blockers"]]
+        pending = [" ".join(gate["next_action"].split()) for gate in status["gates"] if gate["status"] == "pending"]
+        remaining = " ".join(blockers) or f"Plan {active['id']} is eligible for guarded completion."
+        next_action = remaining
+        if pending:
+            last = re.search(r"^Next action: (.+)$", previous.decode("utf-8"), re.MULTILINE)
+            next_action = last[1] if last and last[1] in pending else pending[0]
+    elif system.get("active_program"):
+        program = system["active_program"]["id"]
+        remaining = f"Program {program} is active. Its contract owns the remaining phases and exit conditions."
+        next_action = f"Review the current phase in {system['paths']['program']}."
+    local_note = ""
+    if (remaining, next_action) != (fields["remaining"], fields["next_action"]):
+        local_note = f"Task follow-up: {fields['remaining']} Next: {fields['next_action']}\n"
+    return (
+        f"# Current checkpoint\n\nUpdated: {date.today().isoformat()}.\n"
+        f"Execution state: {index['execution_state']}.\nActive plan: {active['id'] if active else 'none'}.\n"
+        f"Outcome: {fields['outcome']}\nVerified: {fields['verified']}\n{local_note}"
+        f"Remaining: {remaining}\nNext action: {next_action}\n"
+    )
+
+
+def write_checkpoint(
+    root: Path, draft_path: Path | None, dry_run: bool, *, expected_base: str | None = None,
+    fields: Any = None, as_json: bool = False,
+) -> int:
+    root = root.resolve()
+    system, index, owners = checkpoint_inputs(root)
+    state_path = safe_relative(root, system["paths"]["state"])
+    assert state_path is not None
+    reject_symlink_path(root, state_path)
+    state_bytes, _ = read_regular_at_path(state_path)
+    state_digest = hashlib.sha256(state_bytes).hexdigest()
+    snapshots = {**owners, state_path: state_digest}
+    if expected_base is not None:
+        handoff_base(root, system, owners, state_digest, snapshots, expected_base)
+    verify_draft = None
+    if draft_path is None:
+        if expected_base is None:
+            raise ProjectOSError("Checkpoint input requires --expect-base from brief")
+        body = short_checkpoint(root, system, index, fields, state_bytes, snapshots)
+    else:
+        body, verify_draft = read_checkpoint_draft(root, draft_path, snapshots)
+    validate_checkpoint_body(body, index)
+    written, receipt = render_checkpoint(root, body, owners)
+    replacements = [(state_path, written, state_digest)]
+    if not as_json:
+        print(json.dumps({"checkpoint": body, "receipt": receipt}, indent=2, ensure_ascii=False))
+        print_transaction_preview(root, [], replacements)
+    if dry_run:
+        print(json.dumps({"checkpoint": "PREVIEW", "body": body}) if as_json else "dry-run: no files written")
+        return 0
+
+    def validate_write() -> None:
+        with contextlib.redirect_stdout(io.StringIO()) if as_json else contextlib.nullcontext():
+            require_passing_check(root, "Checkpoint")
+        if verify_draft is not None:
+            verify_draft()
+        if expected_base is not None:
+            checked = checkpoint_report(root)
+            if checked["checkpoint"] != "CURRENT":
+                raise ProjectOSError("Saved checkpoint failed verification: " + "; ".join(checked["errors"]))
+
+    if verify_draft is not None:
+        verify_draft()
     execute_sync_transaction(root, [], replacements, after_write=validate_write,
-                             preconditions={**snapshots, state_path: state_digest})
+                             preconditions=snapshots)
+    if as_json:
+        print(json.dumps({"checkpoint": "CURRENT", "path": system["paths"]["state"]}))
     return 0
 
 
@@ -5747,6 +6649,33 @@ def release_order(value: Any) -> tuple[Any, ...]:
     )
 
 
+def migrated_checkpoint(
+    root: Path, system: dict[str, Any], updates: dict[Path, str], snapshots: dict[Path, str],
+) -> tuple[Path, str, str] | None:
+    """Carry a verified schema-5 handoff across a release-only owner change."""
+    index_path = safe_relative(root, system["paths"]["plans"])
+    state_path = safe_relative(root, system["paths"]["state"])
+    assert index_path is not None and state_path is not None
+    index, digest = load_json_snapshot(index_path)
+    retain_snapshot(snapshots, index_path, digest)
+    owners = checkpoint_record_inputs(root, system, index, snapshots)
+    if state_path in updates or not updates.keys() & owners.keys():
+        return None
+    reject_symlink_path(root, state_path)
+    content, _ = read_regular_at_path(state_path)
+    state_digest = hashlib.sha256(content).hexdigest()
+    retain_snapshot(snapshots, state_path, state_digest)
+    try:
+        body, old_receipt = verified_checkpoint_body(root, content, index, owners)
+    except (ProjectOSError, ValueError, UnicodeError):
+        print("checkpoint: existing handoff requires reconciliation; its original bytes are preserved")
+        return None
+    for path in owners.keys() & updates.keys():
+        owners[path] = hashlib.sha256(updates[path].encode("utf-8")).hexdigest()
+    updated, _ = render_checkpoint(root, body, owners, completed_plan=old_receipt.get("completed_plan"))
+    return state_path, updated, state_digest
+
+
 def upgrade_project(
     root: Path,
     legacy_program_state: str | None,
@@ -5957,10 +6886,21 @@ def upgrade_project(
     serialized_system = json.dumps(next_system, indent=2, ensure_ascii=False) + "\n"
     if hashlib.sha256(serialized_system.encode("utf-8")).hexdigest() != original_digest:
         replacements.append((system_path, serialized_system, original_digest))
+    refresh_handoff = schema == SCHEMA_VERSION and original_system["project_os_version"] != VERSION
+    updates = {path: content for path, content, _ in replacements}
+    handoff = migrated_checkpoint(root, original_system, updates, snapshots) if refresh_handoff else None
+    changed_paths = {path for path, *_ in [*creates, *replacements, *deletions]}
+    if handoff:
+        changed_paths.add(handoff[0])
     proof_creates, proof_replacements = plan_finding_proof_migration(
-        root, original_system, snapshots, finding_proof_review,
-        {path for path, *_ in [*creates, *replacements, *deletions]},
+        root, original_system, snapshots, finding_proof_review, changed_paths,
     )
+    if handoff:
+        if proof_replacements:
+            updates.update((path, content) for path, content, _ in proof_replacements)
+            handoff = migrated_checkpoint(root, original_system, updates, snapshots)
+            assert handoff is not None
+        replacements.append(handoff)
     creates.extend(proof_creates)
     replacements.extend(proof_replacements)
 
@@ -5975,12 +6915,18 @@ def upgrade_project(
     if dry_run:
         print("dry-run: no files written")
         return 0
+
+    def verify_upgrade() -> None:
+        require_passing_check(root, "Upgrade")
+        if handoff and checkpoint_report(root)["checkpoint"] != "CURRENT":
+            raise ProjectOSError("Upgrade could not preserve the current checkpoint")
+
     execute_sync_transaction(
         root,
         creates,
         replacements,
         deletions,
-        after_write=lambda: require_passing_check(root, "Upgrade"),
+        after_write=verify_upgrade,
         preconditions=snapshots,
     )
     return 0
@@ -6433,6 +7379,29 @@ def _record_finding(root: Path, input_path: Path, identifier: str | None, dry_ru
     return 0
 
 
+def inspected_base(value: str) -> str:
+    """Accept either the original token or the top-level base of a saved JSON inspection."""
+    if not value.startswith("@"):
+        return value
+    try:
+        path = Path(value[1:]).absolute()
+        content, details = read_regular_at_path(path)
+        report = json.loads(content)
+    except (OSError, ValueError, ProjectOSError) as error:
+        raise argparse.ArgumentTypeError("Cannot read the saved JSON brief: " + str(error)) from error
+    base = report.get("base") if isinstance(report, dict) else None
+    if not isinstance(base, str) or not FULL_SHA256_PATTERN.fullmatch(base):
+        raise argparse.ArgumentTypeError("The saved JSON brief has no usable base")
+    if (report == {"project_os_temporary_base": 1, "base": base}
+            and path.parent.resolve() == Path(tempfile.gettempdir()).resolve()
+            and re.fullmatch(r"project-os-base-[a-z0-9_]{8}\.json", path.name)
+            and details.st_uid == os.getuid() and stat.S_IMODE(details.st_mode) == 0o600):
+        owned = SavedBase(base)
+        owned.path, owned.identity = path, (details.st_dev, details.st_ino)
+        return owned
+    return base
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -6440,12 +7409,37 @@ def build_parser() -> argparse.ArgumentParser:
     brief_parser = subparsers.add_parser("brief", help="Inspect record integrity and unresolved work without writing")
     brief_parser.add_argument("--target", required=True, type=Path)
     brief_parser.add_argument("--json", action="store_true")
+    brief_parser.add_argument("--save-base", action="store_true", help="Save the exact base in a private temporary file and return its @reference as JSON")
+    brief_mode = brief_parser.add_mutually_exclusive_group()
+    brief_mode.add_argument("--topic", help="Find decisions, past bugs and active lessons for a component or path")
+    brief_mode.add_argument("--task", nargs="?", const="", metavar="LABEL",
+                              help="Return a bounded edit's context and handoff as JSON when eligible, otherwise the full JSON brief. An optional label does not change the selected records.")
+    brief_mode.add_argument("--after-edit", metavar="BASE", type=inspected_base,
+                            help="Check edits against your starting base. Return changed paths and the new base as JSON.")
+
+    request_parser = subparsers.add_parser(
+        "request", help="Inspect decisions recorded in the project",
+        description="Read saved decisions with request list. Use request record for a reminder. Use plan open when the outcome requires a separate acceptance or dependency. For changes to an existing plan, follow the connected WORKFLOW.",
+    )
+    request_commands = request_parser.add_subparsers(dest="request_command", required=True)
+    request_list_parser = request_commands.add_parser("list", help="Read all saved requests, including cancelled work")
+    request_list_parser.add_argument("--target", required=True, type=Path)
+    request_list_parser.add_argument("--json", action="store_true", help="Return JSON (the default for request list)")
+
+    record_parser = request_commands.add_parser("record", help="Save a decision or change active checks and refresh the handoff together")
+    record_parser.add_argument("--target", required=True, type=Path)
+    record_parser.add_argument("--input", required=True, choices=["-"])
+    record_parser.add_argument("--expect-base", required=True, type=inspected_base)
+    record_parser.add_argument("--dry-run", action="store_true")
+    record_parser.add_argument("--json", action="store_true")
 
     checkpoint_parser = subparsers.add_parser("checkpoint", help="Save or verify a compact handoff bound to current records")
     checkpoint_parser.add_argument("--target", required=True, type=Path)
     checkpoint_mode = checkpoint_parser.add_mutually_exclusive_group(required=True)
     checkpoint_mode.add_argument("--draft", type=Path)
+    checkpoint_mode.add_argument("--input", choices=["-"], help="Read four handoff fields as JSON from stdin")
     checkpoint_mode.add_argument("--check", action="store_true")
+    checkpoint_parser.add_argument("--expect-base", type=inspected_base, help="Use a base or @file containing the saved JSON brief")
     checkpoint_parser.add_argument("--dry-run", action="store_true")
     checkpoint_parser.add_argument("--json", action="store_true")
 
@@ -6457,8 +7451,21 @@ def build_parser() -> argparse.ArgumentParser:
     finding_record_parser.add_argument("--id", help="Update an existing stable ID; omit for a new capture")
     finding_record_parser.add_argument("--dry-run", action="store_true")
 
-    plan_parser = subparsers.add_parser("plan", help="Inspect or transactionally complete a plan")
+    plan_parser = subparsers.add_parser("plan", help="Open, inspect or complete a plan")
     plan_commands = plan_parser.add_subparsers(dest="plan_command", required=True)
+    plan_open_parser = plan_commands.add_parser("open", help="Record the first pending requirement and its plan in one handoff")
+    plan_open_parser.add_argument("--target", required=True, type=Path)
+    plan_open_parser.add_argument("--input", required=True, choices=["-"], help="Read the request and its acceptance condition as JSON from stdin")
+    plan_open_parser.add_argument("--expect-base", required=True, type=inspected_base, help="Use a current base or @file containing the saved JSON brief")
+    plan_open_parser.add_argument("--json", action="store_true", help="Return JSON (the default for plan open)")
+    plan_open_parser.add_argument("--dry-run", action="store_true")
+    plan_open_parser.add_argument("--later", action="store_true", help="Schedule independent work without starting it or changing the current outcome")
+    plan_start_parser = plan_commands.add_parser("start", help="Start a previously scheduled plan when the user asks for it")
+    plan_start_parser.add_argument("--target", required=True, type=Path)
+    plan_start_parser.add_argument("--id", required=True)
+    plan_start_parser.add_argument("--expect-base", required=True, type=inspected_base)
+    plan_start_parser.add_argument("--dry-run", action="store_true")
+    plan_start_parser.add_argument("--json", action="store_true", help="Return JSON (the default)")
     plan_status_parser = plan_commands.add_parser("status", help="Report recorded gates and remaining obligations")
     plan_status_parser.add_argument("--target", required=True, type=Path)
     plan_status_parser.add_argument("--id")
@@ -6468,6 +7475,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan_complete_parser.add_argument("--target", required=True, type=Path)
     plan_complete_parser.add_argument("--id", required=True)
     plan_complete_parser.add_argument("--checkpoint", required=True, type=Path)
+    plan_complete_parser.add_argument("--expect-base", type=inspected_base, help="Use a base or @file containing the saved JSON brief")
     plan_complete_parser.add_argument("--dry-run", action="store_true")
 
     detect_parser = subparsers.add_parser("detect", help="Inspect toolchain and capability signals")
@@ -6482,10 +7490,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--overlays", default="auto", help="auto, none or comma-separated ecosystem overlays"
     )
     init_parser.add_argument("--dry-run", action="store_true")
-    init_parser.add_argument(
+    existing_instructions = init_parser.add_mutually_exclusive_group()
+    existing_instructions.add_argument(
         "--allow-existing-agents",
         action="store_true",
         help="preserve an existing AGENTS.md that already routes to CONTEXT.md and STATE.md",
+    )
+    existing_instructions.add_argument(
+        "--add-missing-routes", action="store_true",
+        help="keep existing AGENTS.md instructions and append any missing context and state links",
     )
 
     adopt_parser = subparsers.add_parser(
@@ -6619,21 +7632,54 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "brief":
-            return project_brief(args.target, args.json)
+            return project_brief(args.target, args.json, task=args.task is not None, after_edit=args.after_edit, save_base=args.save_base, topic=args.topic)
+        if args.command == "request":
+            if args.request_command == "record":
+                try:
+                    fields = json.load(sys.stdin)
+                except (ValueError, UnicodeError) as error:
+                    raise ProjectOSError("Decision input must be UTF-8 JSON") from error
+                status = record_decision(args.target, fields, args.expect_base, args.dry_run)
+                return finish_base(status, args.expect_base, args.dry_run)
+            report = brief_report(args.target, request_history=True)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0 if report["integrity"] == "PASS" else 1
         if args.command == "finding":
             return record_finding(args.target, args.input, args.id, args.dry_run)
         if args.command == "plan":
+            if args.plan_command == "open":
+                try:
+                    fields = json.load(sys.stdin)
+                except (ValueError, UnicodeError) as error:
+                    raise ProjectOSError("Plan input must be UTF-8 JSON") from error
+                status = open_plan(args.target, fields, args.expect_base, args.dry_run, later=args.later)
+                return finish_base(status, args.expect_base, args.dry_run)
+            if args.plan_command == "start":
+                status = start_planned_work(args.target, args.id, args.expect_base, args.dry_run)
+                return finish_base(status, args.expect_base, args.dry_run)
             if args.plan_command == "status":
                 return plan_status(args.target, args.id, args.json, args.require_ready)
-            return complete_plan(args.target, args.id, args.checkpoint, args.dry_run)
+            status = complete_plan(args.target, args.id, args.checkpoint, args.dry_run, args.expect_base)
+            return finish_base(status, args.expect_base, args.dry_run)
         if args.command == "checkpoint":
             if args.check:
+                if args.expect_base is not None:
+                    raise ProjectOSError("checkpoint --check does not accept --expect-base")
                 if args.dry_run:
                     raise ProjectOSError("checkpoint --check does not accept --dry-run")
                 return checkpoint_check(args.target, args.json)
-            if args.json:
-                raise ProjectOSError("checkpoint --json requires --check")
-            return write_checkpoint(args.target, args.draft, args.dry_run)
+            if args.input:
+                try:
+                    fields = json.load(sys.stdin)
+                except (ValueError, UnicodeError) as error:
+                    raise ProjectOSError("Checkpoint input must be UTF-8 JSON") from error
+            else:
+                fields = None
+                if args.json and args.expect_base is None:
+                    raise ProjectOSError("checkpoint --json requires --check or --expect-base")
+            status = write_checkpoint(args.target, args.draft, args.dry_run, fields=fields,
+                                      expected_base=args.expect_base, as_json=args.json)
+            return finish_base(status, args.expect_base, args.dry_run)
         if args.command == "detect":
             print(json.dumps(detect_repository(args.target), indent=2, ensure_ascii=False))
             return 0
@@ -6644,6 +7690,7 @@ def main() -> int:
                 args.overlays,
                 args.dry_run,
                 args.allow_existing_agents,
+                args.add_missing_routes,
             )
         if args.command == "adopt":
             return adopt_project(args.target, args.dry_run, args.inventory)

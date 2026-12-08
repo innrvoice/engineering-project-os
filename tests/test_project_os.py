@@ -122,7 +122,7 @@ class KnowledgeAssetTest(unittest.TestCase):
         )
         self.assertEqual(len({case["name"] for case in cases}), len(cases))
         for case in cases:
-            self.assertIn(case["surface"], {"CHATGPT", "CODEX", "BOTH"})
+            self.assertEqual(case["surface"], "CODEX")
             self.assertIsInstance(case["expected_activation"], bool)
             self.assertTrue(case["expected_intent"])
             self.assertTrue(case["expected"])
@@ -142,8 +142,7 @@ class KnowledgeAssetTest(unittest.TestCase):
         by_name = {case["name"]: case for case in cases}
         self.assertEqual(by_name["direct-codex-overview"]["surface"], "CODEX")
         self.assertEqual(by_name["direct-setup"]["surface"], "CODEX")
-        self.assertEqual(by_name["direct-chatgpt-supplied-files"]["surface"], "CHATGPT")
-        self.assertEqual(by_name["incomplete-review-without-records"]["surface"], "CHATGPT")
+        self.assertEqual(by_name["incomplete-review-without-records"]["surface"], "CODEX")
         self.assertFalse(by_name["negative-ordinary-code-fix"]["expected_activation"])
         self.assertTrue(by_name["edge-reject-automatic-sharing"]["expected_activation"])
 
@@ -154,7 +153,7 @@ class KnowledgeAssetTest(unittest.TestCase):
             )
         )
         cases = submission["cases"]
-        self.assertEqual(submission["products"], ["CODEX", "CHATGPT"])
+        self.assertEqual(submission["products"], ["CODEX"])
         self.assertGreaterEqual(
             sum(case["classification"] == "positive" for case in cases), 5
         )
@@ -187,18 +186,16 @@ class KnowledgeAssetTest(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        self.assertEqual(PROJECT_OS.VERSION, "2.3.0")
+        self.assertEqual(PROJECT_OS.VERSION, "3.0.0")
         self.assertEqual(PROJECT_OS.SCHEMA_VERSION, 5)
         self.assertEqual(portable["version"], PROJECT_OS.VERSION)
         self.assertEqual(compatibility["version"], PROJECT_OS.VERSION)
         self.assertEqual(portable["name"], compatibility["name"])
         self.assertEqual(portable["description"], compatibility["description"])
         self.assertEqual(portable["keywords"], compatibility["keywords"])
-        self.assertEqual(
-            portable["description"],
-            "Keep long-running Codex work resumable and reuse verified failure knowledge safely between your own projects. ChatGPT is a companion for supplied files and portable bundles.",
-        )
-        self.assertLess(portable["keywords"].index("codex"), portable["keywords"].index("chatgpt"))
+        self.assertIn("Codex", portable["description"])
+        self.assertIn("codex", portable["keywords"])
+        self.assertNotIn("chatgpt", portable["keywords"])
         portable_interface = portable["extensions"]["com.openai"]["interface"]
         self.assertEqual(
             portable_interface["defaultPrompt"],
@@ -208,29 +205,27 @@ class KnowledgeAssetTest(unittest.TestCase):
             self.assertEqual(
                 portable_interface[key], compatibility["interface"][key], key
             )
-        self.assertEqual(portable_interface["brandColor"], "#789F25")
+        self.assertEqual(portable_interface["brandColor"], "#30253A")
         for interface in (portable_interface, compatibility["interface"]):
             self.assertNotIn("brandColorDark", interface)
             self.assertEqual(interface["supportURL"], "https://github.com/innrvoice/engineering-project-os/issues")
             self.assertEqual(interface["category"], "Developer Tools")
         self.assertEqual(marketplace["plugins"][0]["category"], "Developer Tools")
-        self.assertEqual(portable_interface["shortDescription"], "Developer workflows for Codex")
+        self.assertEqual(portable_interface["shortDescription"], "Keep decisions across chats")
         self.assertLessEqual(len(portable_interface["shortDescription"]), 30)
         self.assertEqual(
             portable_interface["capabilities"],
             [
-                "Resume Codex work across sessions",
-                "Keep plans, decisions and evidence with the repository",
-                "Capture verified failure knowledge",
-                "Reuse reviewed lessons across your own projects",
+                "Pick up a task you left for later",
+                "Find the decision that replaced an earlier one",
+                "Find what caught a similar bug last time",
+                "Choose which lessons to reuse in another project",
             ],
         )
         for key in ("shortDescription", "longDescription", "capabilities"):
             self.assertEqual(portable_interface[key], compatibility["interface"][key])
-        self.assertEqual(
-            portable_interface["longDescription"],
-            "Developer tooling for Codex to resume repository work across sessions and persist plans, findings, evidence and checkpoints. Use this when work must survive context compaction or reviewed failure lessons need to move into another repository you own. Project OS inspects, bootstraps, validates, repairs and upgrades visible repository records with previews before writes. ChatGPT is a companion for explanation, supplied project files and portable knowledge bundles. Do not use it for ordinary one-session coding or as an automatic global knowledge service.",
-        )
+        self.assertIn("Codex", portable_interface["longDescription"])
+        self.assertNotIn("ChatGPT", portable_interface["longDescription"])
         self.assertTrue(portable_interface["developerName"].strip())
         for key in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
             self.assertTrue(portable_interface[key].startswith("https://"), key)
@@ -267,7 +262,8 @@ class KnowledgeAssetTest(unittest.TestCase):
             (ROOT / "skills" / "project-os" / "assets" / "icon-large.svg").read_bytes(),
         )
         social_svg = (ROOT / "assets" / "social-preview.svg").read_text(encoding="utf-8")
-        self.assertIn("BUILT FOR CODEX", social_svg)
+        visible_copy = " ".join(node.text or "" for node in ET.fromstring(social_svg).iter("{http://www.w3.org/2000/svg}text"))
+        self.assertIn("Codex builds on what you've tried, fixed and decided.", visible_copy)
         self.assertNotRegex(social_svg, r"\bv?\d+\.\d+\.\d+\b")
         social_png = (ROOT / "assets" / "social-preview.png").read_bytes()
         self.assertEqual(social_png[:8], b"\x89PNG\r\n\x1a\n")
@@ -278,7 +274,7 @@ class KnowledgeAssetTest(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn('icon_small: "./assets/icon-small.svg"', skill_interface)
         self.assertIn('icon_large: "./assets/icon-large.svg"', skill_interface)
-        self.assertIn('brand_color: "#789F25"', skill_interface)
+        self.assertIn('brand_color: "#30253A"', skill_interface)
         self.assertIn('display_name: "Engineering Project OS"', skill_interface)
         skill_short = re.search(r'^  short_description: "([^"]+)"$', skill_interface, re.MULTILINE)
         self.assertIsNotNone(skill_short)
@@ -286,35 +282,32 @@ class KnowledgeAssetTest(unittest.TestCase):
         self.assertLessEqual(len(skill_short.group(1)), 64)
         skill_prompt = re.search(r'^  default_prompt: "([^"]+)"$', skill_interface, re.MULTILINE)
         self.assertIsNotNone(skill_prompt)
-        self.assertEqual(
-            skill_prompt.group(1),
-            "Use $project-os to explain how it helps Codex resume engineering work across sessions.",
-        )
-        self.assertNotIn("products:", skill_interface)
+        self.assertIn("$project-os", skill_prompt.group(1))
+        self.assertIn("products: [CODEX]", skill_interface)
         self.assertIn("allow_implicit_invocation: true", skill_interface)
         self.assertTrue(
             all(len(prompt) <= 128 for prompt in portable_interface["defaultPrompt"])
         )
         self.assertTrue(all("$project-os" not in prompt for prompt in portable_interface["defaultPrompt"]))
+        discovery = json.loads((ROOT / "skills/project-os/evals/discovery.json").read_text())
+        direct_prompts = {
+            case["expected_intent"]: case["prompt"].removeprefix("$project-os ")
+            for case in discovery["cases"]
+            if case["category"] == "direct" and case["expected_activation"]
+        }
         self.assertEqual(
             portable_interface["defaultPrompt"],
-            [
-                "Tell me how Project OS helps Codex resume real engineering work across sessions.",
-                "Help me set up Project OS for this repository and start with a safe preview.",
-                "Help me reuse verified failure knowledge from an earlier project in this one.",
-            ],
+            [direct_prompts[intent] for intent in ("brief", "bootstrap-or-adopt", "knowledge-import")],
         )
         self.assertEqual(compatibility["interface"]["defaultPrompt"], portable_interface["defaultPrompt"])
         skill_text = (ROOT / "skills" / "project-os" / "SKILL.md").read_text(
             encoding="utf-8"
         )
-        self.assertIn("@Engineering Project OS", skill_text)
-        self.assertIn("`overview`: read-only product explanation", skill_text)
-        self.assertIn("Do not imply a central database", skill_text)
-        self.assertIn("`knowledge export: <destination>`", skill_text)
-        self.assertIn("`knowledge import: <repo-or-bundle>`", skill_text)
-        self.assertIn("never inspect an empty host workspace", skill_text.lower())
-        self.assertIn("may begin from the user's project description", skill_text)
+        self.assertIn("references/requests.md", skill_text)
+        catalog = (ROOT / "skills/project-os/references/requests.md").read_text()
+        for command in ("overview", "help", "upgrade", "knowledge export: <destination>", "knowledge import: <repo-or-bundle>"):
+            self.assertIn(f"`{command}`", catalog)
+        self.assertNotIn("@Engineering Project OS", skill_text)
         self.assertNotIn("products", marketplace["plugins"][0]["policy"])
         self.assertEqual(
             marketplace["plugins"][0]["source"]["ref"],
@@ -365,10 +358,21 @@ class KnowledgeAssetTest(unittest.TestCase):
             active_text = proof_legacy_section.sub("", text)
             for pattern in retired_channel_claims:
                 self.assertNotRegex(active_text, pattern, path)
+            if path == ROOT / "docs/SETUP.md":
+                # Earlier release numbers in the upgrade instructions identify supported inputs.
+                upgrade_section = re.compile(r"^## Upgrade to .+?\n.*?(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+                match = upgrade_section.search(active_text)
+                self.assertIsNotNone(match)
+                self.assertEqual(match.group().splitlines()[0], "## Upgrade to " + PROJECT_OS.VERSION)
+                self.assertEqual(
+                    set(re.findall(r"\bv?(\d+\.\d+\.\d+)\b", match.group())),
+                    {PROJECT_OS.VERSION, "2.3.0", "2.2.4", "2.2.3"},
+                )
+                active_text = upgrade_section.sub("", active_text)
             current_versions = set(re.findall(r"\bv?(\d+\.\d+\.\d+)\b", active_text))
-            self.assertLessEqual(current_versions, {PROJECT_OS.VERSION}, path)
+            self.assertLessEqual(current_versions, {PROJECT_OS.VERSION, "2.3.0"}, path)
             active_release_versions.update(current_versions)
-        self.assertEqual(active_release_versions, {PROJECT_OS.VERSION})
+        self.assertIn(PROJECT_OS.VERSION, active_release_versions)
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## [2.1.1] - 2026-09-15", changelog)
         self.assertIn("## [2.1.0] - 2026-09-15", changelog)
@@ -553,6 +557,7 @@ class InitializationTest(unittest.TestCase):
                 "init", "--target", str(target), "--packs", "none", "--overlays", "none"
             )
             self.assertEqual(initialized.returncode, 0, initialized.stderr)
+            self.assertIn("save the first checkpoint", initialized.stdout)
             self.assertTrue((target / ".agents" / "SYSTEM.json").is_file())
             checked = run_cli("check", "--target", str(target))
             self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)

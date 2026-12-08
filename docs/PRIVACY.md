@@ -4,13 +4,13 @@ Effective date: September 15, 2026.
 
 ## Scope
 
-Engineering Project OS is a skills-only plugin for ChatGPT and Codex that helps inspect, create and maintain repository-local engineering records. This policy describes data handling by the Project OS plugin and its publisher.
+Engineering Project OS is a skills-only plugin for Codex that helps inspect, create and maintain repository-local engineering records. This policy describes data handling by the Project OS plugin and its publisher.
 
 ## Data processing
 
-Project OS does not operate a hosted service, MCP server, user account system, analytics service or central failure database. Its bundled Python helper initiates no network requests. In ChatGPT, Project OS can process only project information, files, archives or reusable knowledge bundles supplied to the conversation and can return changed files as chat artifacts. In Codex, it may read the selected local workspace, a user-selected source repository or a user-selected bundle and may write Project OS records inside the target after the applicable preview and approval steps. Knowledge import never writes to the source repository.
+Project OS does not operate a hosted service, MCP server, user account system, analytics service or central failure database. Its bundled Python helper initiates no network requests. In Codex, it may read the selected local workspace, a user-selected source repository or a user-selected bundle and may write Project OS records inside the target after the applicable preview and approval steps. Knowledge import never writes to the source repository.
 
-The publisher does not receive, transmit or store repository contents, prompts, credentials or usage telemetry through Project OS. Data processed by ChatGPT, Codex, GitHub or another environment remains subject to that provider's terms and privacy policy.
+The publisher does not receive, transmit or store repository contents, prompts, credentials or usage telemetry through Project OS. Data processed by Codex, GitHub or another environment remains subject to that provider's terms and privacy policy.
 
 ## Retention and deletion
 
@@ -18,9 +18,9 @@ Project OS has no publisher-controlled data store and therefore retains no user 
 
 ## Security and permissions
 
-Project OS uses only the file and command access provided by the current ChatGPT or Codex conversation. Installation does not grant repository access or authority to change application code, install dependencies, delete files, commit, push, deploy or contact external systems. Those actions remain subject to the user's instructions and the host environment's permission controls.
+Project OS uses only the file and command access provided by the current Codex task. Installation does not grant repository access or authority to change application code, install dependencies, delete files, commit, push, deploy or contact external systems. Those actions remain subject to the user's instructions and the host environment's permission controls.
 
-Readable files do not imply permission or capability to execute the helper. When execution is unavailable or forbidden, the companion preserves the supplied records and reports its verification limits. A transport copy can preserve bytes without establishing Project OS integrity or checkpoint freshness; it has the same user-controlled and host-provider data boundary as the supplied material.
+Readable files do not imply permission or capability to execute the helper. When execution is unavailable or forbidden, Codex preserves the records and reports its verification limits. A transport copy can preserve bytes without establishing Project OS integrity or checkpoint freshness; it has the same user-controlled and host-provider data boundary as the supplied material.
 
 Security details and vulnerability reporting instructions are available in the [Security Policy](../SECURITY.md).
 

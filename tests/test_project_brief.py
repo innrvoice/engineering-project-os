@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -71,6 +72,19 @@ class ProjectBriefTest(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         return result, json.loads(result.stdout)
 
+    def test_reusable_lesson_is_recalled_by_its_failure_mechanism(self):
+        from test_reusable_knowledge import lesson, registry
+
+        entry = lesson("OWNER-001", mechanism="A delayed avatar loader writes to the next owner.")
+        write_json(self.root / ".agents/knowledge/reusable/failures.json", registry([entry]))
+        self.checkpoint()
+        result = run_cli("brief", "--target", str(self.root), "--topic", "avatar loader", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = json.loads(result.stdout)["history"]["matches"]
+        self.assertEqual([row["id"] for row in rows], ["OWNER-001"])
+        self.assertEqual(rows[0]["details"]["mechanism"], entry["mechanism"])
+        self.assertEqual(rows[0]["details"]["verification"], entry["verification"])
+
     def test_idle_matches_source_checks_and_both_formats_preserve_every_file(self):
         self.checkpoint()
         before = file_hashes(self.root)
@@ -87,6 +101,60 @@ class ProjectBriefTest(unittest.TestCase):
         self.assertEqual(text.returncode, 0)
         self.assertIn("Record integrity: PASS", text.stdout)
         self.assertEqual(file_hashes(self.root), before)
+
+    def test_task_brief_includes_owner_context_and_verified_handoff_without_receipt(self):
+        context = self.root / ".agents/CONTEXT.md"
+        context.write_text("# Project context\n\nUse the offline installation route on the last client.\n")
+        self.checkpoint()
+        before = file_hashes(self.root)
+        _, full = self.brief()
+        result = run_cli("brief", "--target", str(self.root), "--task", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        task = json.loads(result.stdout)
+        self.assertEqual(task["route"], "bounded")
+        self.assertEqual(task["context"], context.read_text())
+        state = (self.root / ".agents/STATE.md").read_text()
+        self.assertEqual(task["handoff"], state.split("\n<!-- project-os-checkpoint: ")[0])
+        self.assertEqual(task["base"], full["base"])
+        self.assertEqual(task["checkpoint"], {"status": "CURRENT"})
+        labeled = run_cli("brief", "--target", str(self.root), "--task", "Fix the broken link", "--json")
+        self.assertEqual(labeled.returncode, 0, labeled.stderr)
+        self.assertEqual(json.loads(labeled.stdout), task)
+        self.assertEqual(file_hashes(self.root), before)
+
+    def test_task_brief_defers_to_custom_workflow_and_stale_handoff(self):
+        self.checkpoint()
+        workflow = self.root / ".agents/WORKFLOW.md"
+        original = workflow.read_bytes()
+        workflow.write_bytes(original + b"\nOwner requires a separate check.\n")
+        result = run_cli("brief", "--target", str(self.root), "--task")
+        _, full = self.brief()
+        self.assertEqual(json.loads(result.stdout), full)
+        workflow.write_bytes(original)
+        state = self.root / ".agents/STATE.md"
+        state.write_text(state.read_text().replace("Inspect local records.", "A changed decision."))
+        result = run_cli("brief", "--target", str(self.root), "--task")
+        _, full = self.brief()
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout), full)
+
+    def test_short_edit_example_in_connected_instructions_executes_on_the_original_base(self):
+        self.checkpoint()
+        instructions = (self.root / "AGENTS.md").read_text()
+        read = re.search(r"`python3 -B <selected-skill>/scripts/project_os\.py (brief --target <repository> --json --task)`", instructions)
+        self.assertIsNotNone(read)
+        result = run_cli(*(str(self.root) if part == "<repository>" else part for part in read[1].split()))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        base = json.loads(result.stdout)["base"]
+        payload = re.search(r"`(\{\"outcome\":.*?\})`", instructions)
+        self.assertIsNotNone(payload)
+        fields = json.loads(payload[1])
+        self.assertTrue(all(isinstance(value, str) and value.strip() for value in fields.values()))
+        output = io.StringIO()
+        command = ["project_os.py", "checkpoint", "--target", str(self.root), "--input", "-", "--expect-base", base, "--json"]
+        with mock.patch("sys.argv", command), mock.patch("sys.stdin", io.StringIO(payload[1])), contextlib.redirect_stdout(output):
+            self.assertEqual(PROJECT_OS.main(), 0)
+        self.assertEqual(json.loads(output.getvalue())["checkpoint"], "CURRENT")
 
     def test_pending_gates_and_all_unresolved_requests_survive_reduction(self):
         self.add_plan()
@@ -112,6 +180,8 @@ class ProjectBriefTest(unittest.TestCase):
         self.assertEqual(report["active_plan"]["pending_gates"], source["gates"])
         self.assertEqual([r["id"] for r in report["unresolved_requests"]], ["R-001", "R-002"])
         self.assertEqual(report["unresolved_requests"], entries[:2])
+        task = run_cli("brief", "--target", str(self.root), "--task", "--json")
+        self.assertEqual(json.loads(task.stdout), report)
         self.assertEqual([p["status"] for p in report["other_plans"]], ["planned", "blocked"])
         self.assertEqual(report["counts"]["requests"], 3)
         self.assertIn(".agents/plans/001.json", report["read_next"])
@@ -343,6 +413,7 @@ class ProjectBriefTest(unittest.TestCase):
         result, report = self.brief()
         self.assertEqual(result.returncode, 0, report)
         self.assertEqual(report["mode"], "program")
+        self.assertEqual(json.loads(run_cli("brief", "--target", str(self.root), "--task").stdout), report)
         self.assertEqual(report["record_paths"]["program"], ".agents/PROGRAM.md")
         self.assertIn(".agents/PROGRAM.md", report["read_next"])
         self.assertEqual(report["checkpoint"]["status"], "CURRENT")
