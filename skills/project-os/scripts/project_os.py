@@ -3087,7 +3087,7 @@ def closure_requests(plan_id: str, requests: list[dict[str, Any]]) -> list[dict[
         request.get("origin_plan") == plan_id and not (
             request.get("relation") == "independent"
             and request.get("target_plan") not in (None, plan_id)
-            and request.get("status") in ("integrated", "implemented")
+            and request.get("status") in ("integrated", "implemented", "withdrawn")
         )
     )]
 
@@ -3320,7 +3320,20 @@ def validate_plan_records(
         errors.extend(f"plan {plan['id']} done: {blocker}" for blocker in plan_blockers(plan, contract, requests))
         if contract is not None:
             try:
-                if receipt != completion_record(root, plan, contract, requests, receipt.get("closed_on")):
+                expected = completion_record(root, plan, contract, requests, receipt.get("closed_on"))
+                # Older receipts could include a withdrawn independent successor.
+                # Preserve only recorded entries whose current bytes still match.
+                recorded_ids = {item["id"] for item in receipt.get("requests", [])}
+                legacy = [request for request in requests
+                          if request.get("id") in recorded_ids
+                          and request.get("origin_plan") == plan["id"]
+                          and request.get("target_plan") not in (None, plan["id"])
+                          and request.get("relation") == "independent"
+                          and request.get("status") == "withdrawn"]
+                expected["requests"] += [{"id": request["id"], "sha256": record_hash(request)}
+                                         for request in legacy]
+                expected["requests"].sort(key=lambda item: item["id"])
+                if receipt != expected:
                     errors.append(f"plan {plan['id']!r} completion receipt no longer matches its contract, evidence or scoped requests")
             except (KeyError, TypeError, OSError):
                 errors.append(f"plan {plan['id']!r} completion receipt cannot be verified")
@@ -3722,6 +3735,21 @@ def record_decision(root: Path, fields: Any, expected_base: str, preview: bool) 
         if entry is None or entry["status"] != "deferred":
             raise ProjectOSError("Finish an outstanding reminder by the ID from the brief")
         entry.update(status="done", result=result)
+        if not active and not system.get("active_program"):
+            outstanding = [item["id"] for item in records if item["status"] == "deferred"]
+            remaining = ("Outstanding reminders: " + ", ".join(outstanding) + ". " if outstanding else "")
+            remaining += "Review the previous handoff for unrelated obligations."
+            history_marker = "Previous handoff (historical, reconcile outstanding obligations): "
+            previous_history = next((line[len(history_marker):] for line in body.splitlines()
+                                     if line.startswith(history_marker)), None)
+            history = previous_history if previous_history is not None else " | ".join(
+                line.strip() for line in body.splitlines() if line.strip())
+            body = (f"# Current checkpoint\n\nUpdated: {date.today().isoformat()}.\n"
+                    f"Execution state: idle.\nActive plan: none.\n"
+                    f"Outcome: Finished reminder {ident}: {' '.join(entry['subject'].split())}\n"
+                    f"Verified: {' '.join(result.split())}\nRemaining: {remaining}\n"
+                    "Next action: Review prior obligations and outstanding reminders.\n"
+                    f"{history_marker}{history}\n")
     elif "checks" in fields:
         if set(fields) != {"source_text", "checks"} or not isinstance(fields["checks"], list) or not fields["checks"]:
             raise ProjectOSError("Supply source_text and a non-empty checks list")
@@ -4196,7 +4224,7 @@ def relevant_history(root: Path, paths, standing, requests, active, contract, qu
             if kind == "lesson" and record["status"] != "active":
                 continue
             consider(kind, name, record, ("id", "title", "observation", "cause", "impact", "resolution", "required_check",
-                                          "applies_to", "trigger", "prevention", "verification", "boundaries", "evidence"))
+                                          "applies_to", "trigger", "mechanism", "prevention", "verification", "boundaries", "evidence"))
 
     # Propagate a match through explicit links even if every word changed. Memoize
     # shared tails so looking up a long history stays linear in the number of links.

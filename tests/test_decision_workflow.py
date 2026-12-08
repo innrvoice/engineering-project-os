@@ -199,6 +199,30 @@ class DecisionWorkflowTest(unittest.TestCase):
         self.record(dict(finished=ident, result="Guide reviewed."))
         self.assertEqual(self.brief()["active_plan"], before)
 
+    def test_finished_reminder_reconciles_idle_handoff_without_losing_other_obligations(self):
+        ident = self.record(dict(later="Update the guide", source_text="Update the guide later."))["record"]
+        other = self.record(dict(later="Review logout", source_text="Review logout later."))["record"]
+        self.send(["checkpoint"], dict(outcome="Guide is pending.", verified="Reviewed the guide.",
+                  remaining="The guide still needs editing. Security review remains pending.",
+                  next_action="Update the guide when asked."))
+        self.record(dict(finished=ident, result="Guide edited and checked."))
+        task = self.brief("--task")
+        handoff = task["handoff"]
+        self.assertIn("Outcome: Finished reminder " + ident, handoff)
+        self.assertIn("Verified: Guide edited and checked.", handoff)
+        self.assertIn(other, handoff)
+        self.assertNotIn("\nRemaining: The guide still needs editing.", handoff)
+        self.assertNotIn("\nNext action: Update the guide when asked.", handoff)
+        self.assertIn("Security review remains pending.", handoff)
+        self.assertIn("Previous handoff", handoff)
+        self.assertEqual(task["checkpoint"]["status"], "CURRENT")
+        self.record(dict(finished=other, result="Logout reviewed.\nNext action: injected."))
+        second = self.brief("--task")["handoff"]
+        self.assertEqual(second.count("Previous handoff (historical"), 1)
+        self.assertIn("Security review remains pending.", second)
+        self.assertNotIn("\nNext action: injected.", second)
+        self.assertIn("Verified: Logout reviewed. Next action: injected.", second)
+
     def test_start_deferred_work_reuses_original_checks_and_can_finish(self):
         fields = dict(source_text="Leave the export for later.", outcome="Export open tickets in input order.",
                       condition="Exclude closed tickets and preserve input order.", target="tickets.py",
@@ -239,6 +263,11 @@ class DecisionWorkflowTest(unittest.TestCase):
                          "--expect-base", self.brief()["base"])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIsNone(self.brief()["active_plan"])
+        reminder = self.record(dict(later="Update the guide", source_text="Update the guide later."))["record"]
+        self.record(dict(finished=reminder, result="Guide checked."))
+        receipt = P.checkpoint_report(self.root)
+        self.assertEqual(receipt["checkpoint"], "CURRENT")
+        self.assertEqual(receipt["receipt"]["completed_plan"], "001")
 
     def test_scheduled_shortcut_respects_custom_workflow_and_competing_tasks(self):
         fields = dict(source_text="Directory 2.2.4, давай потом.", outcome="Update installation.",

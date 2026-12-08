@@ -72,6 +72,19 @@ class ProjectBriefTest(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         return result, json.loads(result.stdout)
 
+    def test_reusable_lesson_is_recalled_by_its_failure_mechanism(self):
+        from test_reusable_knowledge import lesson, registry
+
+        entry = lesson("OWNER-001", mechanism="A delayed avatar loader writes to the next owner.")
+        write_json(self.root / ".agents/knowledge/reusable/failures.json", registry([entry]))
+        self.checkpoint()
+        result = run_cli("brief", "--target", str(self.root), "--topic", "avatar loader", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = json.loads(result.stdout)["history"]["matches"]
+        self.assertEqual([row["id"] for row in rows], ["OWNER-001"])
+        self.assertEqual(rows[0]["details"]["mechanism"], entry["mechanism"])
+        self.assertEqual(rows[0]["details"]["verification"], entry["verification"])
+
     def test_idle_matches_source_checks_and_both_formats_preserve_every_file(self):
         self.checkpoint()
         before = file_hashes(self.root)

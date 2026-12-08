@@ -47,7 +47,7 @@ We asked Codex to point the first installation link in a README at the plugin di
 | Project OS 2.3.0 | 45.5 s | 25 | 30,693 |
 | Project OS 3.0 | 14.6 s | 8 | 20,069 |
 
-These figures describe the instructions used for the link study. For whole-task timings with the final 3.0 skill, see the photo and video comparison above. We rotated the order each round. All three had the same file tools for reading, editing and checking the README. Those tools could create drafts and had no delete operation. On this edit, ordinary Codex was quickest. The 3.0 run added about two seconds and two tool calls.
+These figures describe the instructions used for the link study. The photo and video comparison above measures a whole task across two chats. We rotated the order each round. All three had the same file tools for reading, editing and checking the README. Those tools could create drafts and had no delete operation. On this edit, ordinary Codex was quickest. The 3.0 run added about two seconds and two tool calls.
 
 ## How to read the numbers
 
