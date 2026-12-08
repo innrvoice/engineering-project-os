@@ -62,7 +62,7 @@ class DistributionTests(unittest.TestCase):
             compatibility = json.loads(archive.read(".codex-plugin/plugin.json"))
             for interface in (portable["extensions"]["com.openai"]["interface"], compatibility["interface"]):
                 self.assertEqual(interface["category"], "Developer Tools")
-                self.assertEqual(interface["shortDescription"], "Developer workflows for Codex")
+                self.assertEqual(interface["shortDescription"], "Keep decisions across chats")
                 self.assertEqual(interface["supportURL"], "https://github.com/innrvoice/engineering-project-os/issues")
         with self.assertRaises(FileExistsError):
             PACKAGE.build_zip(ROOT, second)

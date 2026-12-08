@@ -22,9 +22,17 @@ The helper owns the release version and repository schema. Match both manifests 
 
 Both manifest interfaces describe the same Codex workflow. Skill policy selects CODEX and permits implicit invocation. Keep starter prompts short enough to fit their host.
 
+The plugin card gets its text from `plugin.json` and `.codex-plugin/plugin.json`. Its icons are `assets/icon.svg` and `assets/logo.svg`. The standalone skill uses the icons named in `skills/project-os/agents/openai.yaml`.
+
+Use the apricot tile (#FFB08A) and plum ink (#30253A) for plugin icons. Both SVGs use the standard mark by default. At a display width of 16 CSS pixels or less, a media query selects a drawing with wider gaps and a larger central dot. Check both assets at 16, 24 and 32 CSS pixels. A host that rasterizes once and resizes the bitmap can show the standard drawing at every size. [OpenAI icon requirements](https://developers.openai.com/plugins/deploy/submission)
+
+On the GitHub cover the apricot mark sits directly on the plum background. The title uses Avenir Next Demi Bold and the supporting line uses Helvetica Neue. Warm paper (#FAF5EF) is the text color. Export the PNG with the title font available and check the uploaded artwork at 320 by 160.
+
+GitHub uses a separate image when someone shares a link to the repository. Edit [the SVG source](../assets/social-preview.svg) and export [the PNG](../assets/social-preview.png) at 1280 by 640, under 1 MB. To change the live preview, open the repository's **Settings**, find **Social preview**, choose **Edit**, then **Upload an image** and select the PNG. GitHub keeps the upload in the repository settings. [GitHub's social preview guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)
+
 ## Continuity and host checks
 
-Load the frozen candidate in native Codex in isolation. Use a connected project for intake, cancellation, a bounded repair, knowledge review and files-only recovery in another chat. Compare actual files with the retained evidence. Include a side task under an active plan and a writer returning with an old base. Record the candidate ZIP digest and the selected skill identity. The comparative experiment is specified in the source repository under `evals/release-comparison.md`.
+Load the frozen candidate in an isolated native Codex session. In a connected project, record a requirement, cancel it, make a small repair and review a reusable lesson. Open a fresh chat with only the saved workspace and check what it recovers. Include a side task while a plan is active and a save after another chat has changed the records. Keep the observed files, ZIP digest and identity of the selected skill with the results. The source repository's `evals/release-comparison.md` describes the separate comparisons with ordinary Codex and published 2.3.0.
 
 ## Required pre-publication acceptance guard
 
@@ -89,8 +97,8 @@ Dispositions stay private and bind the repository, PR, reviewed head, exact comm
 
 1. Freeze and check the source and ZIP. Retain real migration, native acceptance and comparative results.
 2. Open the PR for CI and independent Code and Security reviews. Address remarks and verify the final reviewed commit.
-3. Obtain owner authorization, run both release guards and merge. Confirm the merged tree matches the reviewed tree.
-4. With publication authorization, run the review guard again, use the reviewed ZIP and verify the tag, download hash and target channel.
+3. With owner authorization and both release guards passing, submit the reviewed ZIP to the Directory. Wait until the public listing offers 3.0.0 and verify it there.
+4. Once 3.0.0 is available in the Directory, run the required guards immediately before merge and publication. With owner authorization, update GitHub. Confirm the merged tree matches the reviewed tree, verify the tag and download hash and check the Social Preview in repository settings.
 
 ## Release notes
 

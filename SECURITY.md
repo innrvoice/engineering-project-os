@@ -2,7 +2,7 @@
 
 ## Supported version
 
-The currently published stable release is supported. This checkout identifies Project OS 2.3.0; a source version does not establish publication or installation acceptance. Install the plugin from Directory using [Setup](docs/SETUP.md); GitHub marketplace and a pinned standalone Codex skill are alternatives. Verify the selected copy and upgrade each connected repository explicitly. Directory availability, GitHub source, tags and Releases are separate observations. Updating the plugin or skill does not update repositories by itself.
+The latest published stable release receives security fixes. When reporting a problem, include the version Codex used and how you installed it. Updating the plugin and upgrading a connected repository are separate steps. [Setup and upgrades](docs/SETUP.md)
 
 ## Report a vulnerability
 
@@ -20,7 +20,11 @@ Include:
 
 ## Runtime boundary
 
-The 2.3.0 helper uses the Python standard library and initiates no network request. It reads bundled assets and the target files selected by the user. Commands with an explicit `--config`, `--definition`, `--proposal`, `--checkpoint`, `--input`, `--draft` or `--source` may also read that user-selected file or repository outside the target. Mutating operations write only inside the target repository except `knowledge export`, which creates one user-selected bundle outside the repository and refuses to overwrite an existing path. Knowledge import never writes to its source. Finding proof ownership review files must be safe regular files inside the target; migration guards the exact registry, review and retained proof bytes. Bare legacy finding extensions are not silently reassigned to the helper. Directory installation, marketplace registration and GitHub installation are separate network operations performed by the host.
+The helper uses the Python standard library and works locally. It reads bundled assets and files in the repository you select. An explicit `--config`, `--definition`, `--proposal`, `--checkpoint`, `--input`, `--draft` or `--source` can also name a file or repository outside it. The host handles network access for installation.
+
+Project records stay inside the target repository. Two options can write elsewhere. `knowledge export` creates a bundle at the path you choose and refuses to overwrite an existing file. `brief --save-base` writes a private temporary file containing the fingerprint of the records it inspected. When a subsequent operation successfully uses that reference, the helper removes its temporary file. A preview or failed operation can leave the reference available for another attempt.
+
+Import reads its source and writes to the destination. During an upgrade, finding proof ownership reviews must be regular files inside the target. The helper checks the original registry, review and evidence bytes and preserves project ownership of legacy extensions.
 
 Project OS contains no daemon, watcher, MCP server, lifecycle hook, hidden database, central failure database or automatic cross-project synchronization. The helper runs only when a person or Codex invokes it locally.
 

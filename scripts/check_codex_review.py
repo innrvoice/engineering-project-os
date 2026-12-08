@@ -64,7 +64,7 @@ FINDING_MARKERS = {
 # Keep this read-only input policy in sync with package_plugin.source_files.
 # Never import or execute the target checkout's packaging code to inspect it.
 PACKAGE_FILES = ("plugin.json", ".codex-plugin/plugin.json", "README.md", "LICENSE",
-                 "SECURITY.md", "CHANGELOG.md", "CONTRIBUTING.md", "scripts/package_plugin.py",
+                 "SECURITY.md", "CHANGELOG.md", "EFFICIENCY.md", "CONTRIBUTING.md", "scripts/package_plugin.py",
                  "scripts/check_codex_review.py")
 PACKAGE_TREES = ("skills", "assets", "docs")
 QUERY = """query($owner:String!,$name:String!,$number:Int!) {

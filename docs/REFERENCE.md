@@ -5,6 +5,7 @@ Use this reference when you need an exact command, field or rule for Project OS 
 ## Find a topic
 
 - [Finding records and checkpoint receipts](#interfaces)
+- [Looking up or changing a decision](#look-up-or-save-a-decision)
 - [Chat requests and their arguments](#project-os-requests)
 - [Plans, user additions and guarded completion](#contracts-intake-and-guarded-completion)
 - [Files and what each one owns](#record-ownership)
@@ -19,7 +20,11 @@ Use this reference when you need an exact command, field or rule for Project OS 
 
 The owned namespace can also contain evidence_snapshots after a reviewed upgrade. This nonempty map is a subset of the original evidence paths; each value has path, source_release, registry_sha256 and review_sha256. It redirects proof validation to the preserved historical bytes while evidence_sha256 and the finding's original evidence list stay unchanged. Those hashes do not prove the upgraded current file. Ordinary evidence keeps its current-file tamper check. See historical evidence snapshots below for consent, provenance and recapture behavior.
 
-For a bounded result, read `brief --target <repository> --json` and keep its `base`. Send one JSON object on stdin to `checkpoint --target <repository> --input - --expect-base <base> --json`. The four string fields are `outcome`, `verified`, `remaining` and `next_action`. Each holds one trimmed nonempty line. The helper derives execution state and the active plan from the repository, retains pending obligations and verifies the saved receipt. Add `--dry-run` to preview. A successful write returns `checkpoint: CURRENT`.
+If you ask Codex to refresh a cover, it can look up the old badge and find the decision that replaced it, even if you called it something else later. A topic lookup shows up to five matches and the total. Each match names its source. The latest linked decision points back to your own words and the reason if you gave one. If either is too long to show in full, Codex gets the file and record to read. A discussion stays visible as an option. A matching bug report carries its recorded status and check. For a new script, include what it does in the lookup. Its filename alone can only suggest a similar operation.
+
+For a small edit whose result needs a handoff, use `brief --target <repository> --json --task`. An optional label after `--task` has no effect on which records it returns. An idle Standard project with current records and the bundled workflow can return the project context, the saved handoff and its `base`. The `route` field tells you whether you have a bounded task, reminders or a scheduled plan. More complex states return the full brief. Follow any obligations in the handoff. [Task and recovery options](#brief)
+
+Send the result as one JSON object on stdin to `checkpoint --target <repository> --input - --expect-base <base> --json`. The four string fields are `outcome`, `verified`, `remaining` and `next_action`. Each holds one trimmed nonempty line. The helper derives execution state and the active plan from the repository, retains pending obligations and verifies the saved receipt. Add `--dry-run` to preview. A successful write returns `checkpoint: CURRENT`.
 
 The base covers the checkpoint owners, current STATE and CONTEXT. A stale receipt can still yield a base for the actual files. An invalid structure yields no usable base. On a mismatch, read the changed records and reconcile the decision before writing. A legitimate finding or intake in the same task also changes the base. When saving an existing Markdown draft or completing a plan, pass the base from the read that informed the decision with `--expect-base`.
 
@@ -74,6 +79,14 @@ If the prospective upgrade rewrites or deletes a valid finding's evidence, exten
 The transaction stores old bytes as `<configured-evidence>/finding-proof-snapshots/<sha256-hex>.bin`, records the source release and hashes of the source registry and review in evidence_snapshots and retains all original proof hashes, raw fields and evidence paths. Existing archives must match exactly; unsafe paths, conflicting contents or concurrent edits abort or roll back without overwriting divergent data. Content shared by findings uses the same archive. Snapshot hashes are tamper-evident, not immutable storage. Already archived evidence is validated from the archive on future upgrades and does not require another snapshot. An applied no-op upgrade ignores its old historical review rather than reclassifying records.
 
 Reusing the original finding input without --id still refuses when current files differ from its historical proof. After deliberately reviewing current evidence, an explicit --id update creates a fresh current proof; it preserves bare legacy fields and existing archive files. Report historical findings separately from checks of the upgraded files and save a new current checkpoint after upgrade.
+
+## Look up or save a decision
+
+Use `brief --target . --topic "avatar cache"` for up to five matching decisions, requests, findings and active lessons. Each result names its source file, status and matching terms. If a match includes `read_full_record`, read that ID in its source file before using the shortened fields. Use a narrower term to find further matches. Search is local and word based. A current checkpoint is required.
+
+For a simple "let's do that later", Codex can pass `{"later":"what to do","source_text":"the exact words"}` to `request record`. The next brief shows the reminder even if a search uses different words. When the work is done, the same command accepts `{"finished":"D-001","result":"what changed and how it was checked"}`. The original words and the result remain in the history. Work that needs its own acceptance check or dependency belongs in a plan.
+
+Use `request record --target . --input - --expect-base <base>` with the version from the inspection. A standing decision takes subject, decision and source_text. Use replaces or withdraws with an existing decision ID when it changes. Active plan changes take source_text and a checks array; see the connected WORKFLOW for its four actions. Preview with --dry-run. Changes use the existing repository records and include the new handoff.
 
 ## Project OS requests
 
@@ -156,7 +169,7 @@ Closing requires no active plan. Use `completed` only after Program exit evidenc
 | `AGENTS.md` | Startup routing, authority, working method, safety and verification expectations |
 | `.agents/SYSTEM.json` | Release, schema, state, active Program, mappings, selections and managed guidance baselines |
 | `.agents/WORKFLOW.md` | Managed request intake, recovery and closure rules |
-| `.agents/requests.json` | Material user instructions, routing and resolutions |
+| `.agents/requests.json` | User instructions, routing, standing decisions, reminders and their resolutions |
 | `.agents/CONTEXT.md` | Durable verified facts, authority, architecture and exact commands |
 | `.agents/STATE.md` | Current scope, verified progress, exact next action and blockers |
 | `.agents/plans/index.json` | Canonical execution state and plan statuses |
@@ -207,7 +220,7 @@ Copy the complete relevant user wording verbatim into source_text, including app
 
 Request statuses are captured, needs_clarification, integrated, implemented and withdrawn. Relations are same_outcome, prerequisite and independent. Routed entries require target_plan and linked gates. same_outcome and prerequisite remain in their origin plan; moving either to a successor fails validation. Implemented requires verified linked gates and their valid proof. Withdrawn requires a non-empty record of the user's explicit cancellation or replacement. An unresolved scoped request prevents closure even when the source checks pass. A routed independent successor does not block or later invalidate its predecessor's completion receipt.
 
-The managed WORKFLOW includes canonical request and evidence examples for ordinary turns without loading the skill. The agent validates and repairs records immediately after every intake, routing, cancellation or contract revision and checks recovered files before trusting their meaning.
+The connected plans README gives the request and contract examples. WORKFLOW explains how to save the resulting handoff. The agent validates and repairs records immediately after every intake, routing, cancellation or contract revision and checks recovered files before trusting their meaning.
 
 The agent records material instructions immediately without a separate save command, resolves compatible additions into the active outcome and keeps conflicts visible for the required decision. It must read unresolved entries after compaction or in a fresh task. Alternatives discussed during brainstorming are not automatically work orders. The files do not capture chat in the background.
 
@@ -222,8 +235,10 @@ Without --id, exactly one active plan must exist. JSON reports plan_id, outcome,
 
 ### Plan complete
 
+Use the base from the brief you read before deciding to close this plan. Keep the same base when applying the preview.
+
 ~~~shell
-python3 /absolute/path/to/project-os/scripts/project_os.py plan complete --target /path/to/repository --id 001 --checkpoint /path/to/checkpoint.md --dry-run
+python3 /absolute/path/to/project-os/scripts/project_os.py plan complete --target /path/to/repository --id 001 --checkpoint /path/to/checkpoint.md --expect-base "$base" --dry-run
 ~~~
 
 The checkpoint draft is a separate regular UTF-8 file, not a Project OS record owner. It contains at most 78 lines, no reserved template tokens or copied receipt and these metadata lines:
@@ -319,8 +334,14 @@ Languages and frameworks are detection signals, not behavioral profiles. Any jus
 | `init` | Unless `--dry-run` | Create Standard |
 | `adopt` | Unless `--dry-run` | Attach to compatible existing owners |
 | `check` | No | Validate structure, lifecycle, proof, receipts, requests and release alignment |
-| `brief` | No | Aggregate integrity, checkpoint, active pending gates, unresolved requests and source paths |
+| `brief` | Only with `--save-base`, in a temporary file | Inspect the checkpoint, outstanding work and related decisions |
+| `request list` | No | Show saved requests and decisions, including cancelled work |
+| `request record` | Unless `--dry-run` | Save a decision, reminder or change to active checks and update the handoff |
+| `checkpoint` | Unless `--check` or `--dry-run` | Save the handoff or check its receipt against the project records |
+| `finding record` | Unless `--dry-run` | Record a defect and the evidence used to check it |
 | `plan status` | No | Report gates, requests and remaining closure blockers |
+| `plan open` | Unless `--dry-run` | Save a plan with its first outstanding check and the user's original request. Add `--later` to schedule independent work and keep the current plan in place. |
+| `plan start` | Unless `--dry-run` | Start a scheduled task by ID when the user asks for it. A successful start returns its pending checks and the new base for saving the result. |
 | `plan complete` | Unless `--dry-run` | Guarded atomic closure of an active plan |
 | `sync-knowledge` | No | Explain the migration from deprecated synchronization language to explicit user-owned import |
 | `upgrade` | Unless `--dry-run` | Migrate to the installed release with caught-failure rollback |
@@ -367,15 +388,15 @@ python3 /absolute/path/to/project-os/scripts/project_os.py init --target /path/t
 
 `init` always creates Standard and never creates `PROGRAM.md`. It refuses an existing Project OS owner, but preserves non-conflicting unrelated content such as `.agents/plugins`.
 
-For an existing root `AGENTS.md`, first add and review the minimum routes to `.agents/CONTEXT.md` and `.agents/STATE.md`, then preview with the narrow preservation flag.
+If your repository already has an `AGENTS.md`, preview the connection in place. The helper shows the existing instructions together with the links and workflow guidance it would add.
 
 **Run this in Terminal:**
 
 ~~~bash
-python3 /absolute/path/to/project-os/scripts/project_os.py init --target /path/to/repository --packs auto --overlays auto --allow-existing-agents --dry-run
+python3 -B /absolute/path/to/project-os/scripts/project_os.py init --target /path/to/repository --packs auto --overlays auto --add-missing-routes --dry-run
 ~~~
 
-Apply the same command without `--dry-run`. The flag never permits overwriting instructions.
+After reviewing the additions, apply the same command without `--dry-run`. Existing automation can keep using `--allow-existing-agents` when the file already links to `.agents/CONTEXT.md` and `.agents/STATE.md`.
 
 ### Adopt
 
@@ -409,6 +430,8 @@ The command is read-only. Success prints `Project OS check: PASS` and exits zero
 
 ### Brief
 
+A task brief can return `route: scheduled` for a single linked, deferred request in an idle Standard project with the bundled workflow. It includes the original request, plan ID, checks, context and last handoff. Codex can match the new instruction before deciding whether to start that task. A custom workflow or more complex state keeps the full overview.
+
 **Run this in Terminal when helper execution is available and permitted:**
 
 ~~~bash
@@ -418,6 +441,14 @@ python3 /absolute/path/to/project-os/scripts/project_os.py brief --target /path/
 This is the normal first inspection for a fresh or resumed session. `mode` identifies `standard` or `program` when records are available. `read_next` names the context, checkpoint, any active Program contract and active plan with its contract. `record_paths` identifies the original context, state, plan-index and request owners plus `program` when active; read an owner before changing it or when history, omitted detail or errors require it. The complete unresolved request objects retain source text, decisions and extensions. Resolved requests and historical plan bodies are omitted from the summary.
 
 Exit zero means integrity PASS with checkpoint CURRENT. An active outcome can still be NOT_READY because required acceptance or an unresolved request remains. A stale checkpoint fails inspection while retaining validated work summaries. If `records_available` is false, empty work arrays mean data was unavailable, not that the backlog is empty. Keep the error and inspect its actual owner; do not manufacture a clean report or treat a supported command's failure as an older-helper fallback. See [Interfaces](#interfaces) for compatibility and unavailable-execution routes.
+
+When Codex edits project records, it already knows which files it touched. With `brief --target <repository> --after-edit <starting-base>`, it can check those paths without reading every open task again. The command traces the changes to the CURRENT checkpoint Codex started from. It returns the checkpoint status, the changed paths and a new base. Codex checks that the files contain its exact edits before saving. If the helper cannot trace the changes, it returns exit 1 with a diagnostic and no base. The ordinary `brief --json` remains available for recovery and still returns exit 1 on a stale checkpoint.
+
+With `brief --save-base`, Codex can save the version it just read in a private temporary file. The first field, `base_ref`, is what it passes to the next save. This avoids copying a long string by hand. After a successful save or replacement, the helper removes its own temporary reference. A preview keeps it available. The same `@file` syntax accepts a JSON brief you saved yourself, which remains yours. Each save still checks the project against the version Codex saw.
+
+### Find a past decision
+
+To see past decisions, including work that was finished or cancelled, use `request list --target <repository>`. Each entry retains the user's wording and the decision Codex saved. The command checks the records and returns the request history as JSON. Its exit code signals whether the records and checkpoint passed inspection.
 
 ### List knowledge
 

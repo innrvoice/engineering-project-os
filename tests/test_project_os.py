@@ -205,21 +205,21 @@ class KnowledgeAssetTest(unittest.TestCase):
             self.assertEqual(
                 portable_interface[key], compatibility["interface"][key], key
             )
-        self.assertEqual(portable_interface["brandColor"], "#789F25")
+        self.assertEqual(portable_interface["brandColor"], "#30253A")
         for interface in (portable_interface, compatibility["interface"]):
             self.assertNotIn("brandColorDark", interface)
             self.assertEqual(interface["supportURL"], "https://github.com/innrvoice/engineering-project-os/issues")
             self.assertEqual(interface["category"], "Developer Tools")
         self.assertEqual(marketplace["plugins"][0]["category"], "Developer Tools")
-        self.assertEqual(portable_interface["shortDescription"], "Developer workflows for Codex")
+        self.assertEqual(portable_interface["shortDescription"], "Keep decisions across chats")
         self.assertLessEqual(len(portable_interface["shortDescription"]), 30)
         self.assertEqual(
             portable_interface["capabilities"],
             [
-                "Resume Codex work across sessions",
-                "Keep plans, decisions and evidence with the repository",
-                "Capture verified failure knowledge",
-                "Reuse reviewed lessons across your own projects",
+                "Pick up a task you left for later",
+                "Find the decision that replaced an earlier one",
+                "Find what caught a similar bug last time",
+                "Choose which lessons to reuse in another project",
             ],
         )
         for key in ("shortDescription", "longDescription", "capabilities"):
@@ -262,7 +262,8 @@ class KnowledgeAssetTest(unittest.TestCase):
             (ROOT / "skills" / "project-os" / "assets" / "icon-large.svg").read_bytes(),
         )
         social_svg = (ROOT / "assets" / "social-preview.svg").read_text(encoding="utf-8")
-        self.assertIn("BUILT FOR CODEX", social_svg)
+        visible_copy = " ".join(node.text or "" for node in ET.fromstring(social_svg).iter("{http://www.w3.org/2000/svg}text"))
+        self.assertIn("Codex builds on what you've tried, fixed and decided.", visible_copy)
         self.assertNotRegex(social_svg, r"\bv?\d+\.\d+\.\d+\b")
         social_png = (ROOT / "assets" / "social-preview.png").read_bytes()
         self.assertEqual(social_png[:8], b"\x89PNG\r\n\x1a\n")
@@ -273,7 +274,7 @@ class KnowledgeAssetTest(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn('icon_small: "./assets/icon-small.svg"', skill_interface)
         self.assertIn('icon_large: "./assets/icon-large.svg"', skill_interface)
-        self.assertIn('brand_color: "#789F25"', skill_interface)
+        self.assertIn('brand_color: "#30253A"', skill_interface)
         self.assertIn('display_name: "Engineering Project OS"', skill_interface)
         skill_short = re.search(r'^  short_description: "([^"]+)"$', skill_interface, re.MULTILINE)
         self.assertIsNotNone(skill_short)
@@ -556,6 +557,7 @@ class InitializationTest(unittest.TestCase):
                 "init", "--target", str(target), "--packs", "none", "--overlays", "none"
             )
             self.assertEqual(initialized.returncode, 0, initialized.stderr)
+            self.assertIn("save the first checkpoint", initialized.stdout)
             self.assertTrue((target / ".agents" / "SYSTEM.json").is_file())
             checked = run_cli("check", "--target", str(target))
             self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)

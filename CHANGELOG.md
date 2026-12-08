@@ -1,274 +1,78 @@
 # Changelog
 
-All notable changes to Engineering Project OS are documented in this file.
+Project OS started as a way to leave engineering work in the repository so the next chat could pick it up. These entries describe what changed for someone using it. Dates refer to GitHub releases unless the entry names the Directory.
 
-The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## 3.0.0
 
-## 3.0.0 - Unreleased
+You can change your mind before anyone writes the code. Codex can save your original words, link the new decision to the one it replaced and look it up when a later chat touches the same part of the app. In one comparison, we changed the order of two settings after first asking to remove one of them. A fresh chat with 3.0 made the revised change on both screens. [What the next chat built and what it cost](EFFICIENCY.md)
 
-- Focus the plugin on Codex and keep ordinary work, recovery, migration and reusable lessons in one repository workflow. The ChatGPT companion is retired in this release.
-- Write a bounded result with four fields. A base from the brief protects newer decisions when another chat saves first. A pending plan retains its next action during side work.
-- Upgrade in place on schema 5. Current checkpoints from 2.2.3, 2.2.4 and 2.3.0 retain their original prose and completed-plan identity across release-only changes. Previously stale receipts keep their original bytes.
+Small jobs can fit around a larger one. You can fix a typo while a release waits for a phone check. The next chat sees both the edit and the check you still owe. If another chat has changed the plan in the meantime, Codex reads that decision before saving. You can also ask it to leave something for after the release.
+
+3.0 runs in Codex. The separate ChatGPT workflow ends with 2.3.0. You can upgrade a project from 2.2.3, 2.2.4 or 2.3.0 in the folder you already use. When the release information is the only change to the inputs of a current progress note, the upgrade preserves its wording and the identity of any plan it closed. If the note was already out of date, you keep the original so Codex can see what changed. [Upgrade an existing project](docs/SETUP.md#upgrade-to-300)
 
 ## [2.3.0] - 2026-11-03
 
-### Added
-
-- Add the read-only `brief` command for record integrity, checkpoint freshness, active-plan readiness and complete unresolved requests. Route recovery to the context, checkpoint and active plan while keeping original registry paths available before edits or deeper inspection.
-- Add behavioral cases for compact recovery, forbidden or unavailable helper execution and older selected helpers, with a synthetic current-checkpoint fixture and exact snapshot roundtrip checks.
-- Add a separate recursive byte-snapshot utility with required-path checks and source-to-archive inventory verification, including hidden records and nested proposal files without automatic project execution. Traversal bounds descriptors by depth and rejects case or canonically equivalent path collisions.
-
-### Changed
-
-- Use compact inspection during fresh-session recovery without treating structural success as completed acceptance or permission to start planned work.
-- Distinguish permitted helper execution, an older helper without `brief` and provisional file reading when execution is missing or forbidden. Preserve input bytes and report unperformed checks instead of inventing validation or writeback.
-- Align the reader guides with the compact recovery and supplied-file companion workflows. Keep installed-copy discovery, returned-file validation and release acceptance separate.
-- Keep SYSTEM schema 5, plans schema 2 and existing request, contract, finding and knowledge formats unchanged. Preserve legacy proof-ownership and historical-evidence migration rules.
-
-### Fixed
-
-- Recognize the capability-aware AGENTS writeback paragraph during upgrade so a newly initialized current repository stays idempotent without appending a duplicate legacy notice.
-- Return a structured failure when SYSTEM ownership changes during compact inspection instead of crashing on a missing record path.
-- Route an active Program contract during compact recovery so its authority remains visible even when no plan is active or the checkpoint is stale.
-- Remove contradictory short-source guidance: retain complete original scoped instructions and conditions verbatim, keep interpretation separate and preserve exact cancellation wording without replacing the original request.
-- Guard snapshot completeness against omitted nested proposals by checking the actual source tree rather than only a copied subset or the archive's own manifest.
-
-### Validation boundary
-
-- This entry describes an unreleased candidate. Local source and package checks do not establish final Codex or ChatGPT host acceptance, installation availability, completed final-source reviews or publication.
-
-## Repository documentation update after 2.2.4
-
-- On 2026-10-24, the maintainer confirmed that Directory offers the published 2.2.4 plugin. Make Directory the primary installation route again, with GitHub marketplace and the pinned standalone skill as alternatives.
-- Reorganize the reader guides around ordinary requests, saved results and human decisions. Keep detailed commands and formats in Reference and release procedures in the maintainer guide.
-- Clarify that a reviewed upgrade can add finding proof metadata and historical evidence snapshots while preserving project-owned data.
-- These repository documentation changes do not replace the published 2.2.4 tag, ZIP or release assets and do not introduce a new release.
+Starting a new chat became simpler. The read-only `brief` command brings together the current plan, open requests, blockers and the next files to read. It checks whether the saved handoff still matches those records. An active Program remains visible even between plans. When files are handed to ChatGPT, the transfer workflow checks that hidden records and the full checkpoint survived the round trip.
 
 ## [2.2.4] - 2026-10-16
 
-### Fixed
-
-- Reject implicit finding recapture when evidence bytes or managed input changed; require a reviewed explicit ID update and preserve true no-op repeats.
-- Separate helper-owned proof metadata from project-owned finding extensions and migrate earlier helper captures through an explicit hash-bound ownership review without refreshing changed evidence.
-- Preserve legacy fields on validation, upgrade and explicit finding updates; reject namespace collisions and concurrent proof/review changes without overwriting data.
-- Carry valid evidence for files rewritten during upgrade through explicitly reviewed historical snapshots in the same transaction; retain original bytes, hashes and provenance without claiming the new files were verified.
-
-### Changed
-
-- Require completed Codex code/security review of the final source commit and disposition of every remark before merge or publication, separately from CI.
-- Add a read-only final-head review guard with exact comment/evidence hashes, source checks and fail-closed handling of missing, running, stale or unresolved reviews; require an independently trusted external verifier, isolated Python imports, bound external tools and every mandatory package path.
-- Keep SYSTEM schema 5, plans schema 2 and findings, contracts, requests and new proof format version 1.
-
-### Validation scope
-
-- Native Codex persistence and recovery were verified in isolated sessions. Actual ChatGPT companion snapshots were reconstructed and their record hashes and checkpoint receipts checked.
-- Strict isolation of ChatGPT Work context from account Memory remains unverified. Memory settings were left unchanged; this release does not claim Memory-isolated companion recovery.
+A fix can outlive the file originally used to prove it. This release preserves the exact evidence bytes and their provenance when an upgrade must replace the original file. Later sessions can distinguish a result checked at the time from a check rerun today. The release process also requires code and security review of the exact commit offered to users.
 
 ## [2.2.3] - 2026-10-16
 
-### Changed
-
-- Made the GitHub Codex marketplace the primary installation route with a version-pinned plugin source and the tagged standalone skill as the secondary route.
-- Led plugin listing metadata with developer workflows for Codex and aligned installation, upgrade, companion and duplicate-copy guidance across public documentation.
-- Kept the existing Directory listing as a separate legacy channel and separated GitHub release verification from Portal submission and ChatGPT availability.
-
-### Fixed
-
-- Added transactional finding capture with stable IDs, explicit updates and evidence SHA-256 validation for reproduced and discovered defects.
-- Added compact checkpoint writes and a read-only freshness guard that binds current record owners and active contracts without closing plans.
-- Made guarded completion save and validate the resulting idle checkpoint receipt in the same transaction and required exact returned-file reconstruction checks for companion snapshots.
-- Required ordinary repairs and supplied-material companion operations to persist findings, material decisions and current checkpoints before returning results or project files.
-- Updated existing repository routing as well as new templates and required approval-dependent transfers to reconcile their requests through a real contract before completion.
-- Declared the GitHub Issues support URL in both supported plugin manifest formats.
-- Kept fresh-session behavioral acceptance and file-only recovery mandatory before preparing the release ZIP. Source and helper tests do not establish that acceptance or publication.
+Codex can give a reproduced bug a stable ID, record its evidence and update the same finding after a repair. The saved handoff can detect changed project records, and closing a plan writes the new checkpoint together with the completion decision. This release documented version-pinned installation through the GitHub marketplace and standalone skill.
 
 ## [2.2.2] - Directory publication confirmed 2026-10-16
 
-Directory publication is separate from the corresponding GitHub source update, tag and Release. The original published ZIP is retained for GitHub distribution; later publication-status edits in repository documentation do not replace that artifact.
-
-### Changed
-
-- Led failure knowledge guidance with findings recorded by Codex during ordinary development, diagnosis and verification, without a separate save request for each observation.
-- Added simple natural-language recipes for reusing accumulated lessons in a new repository and carrying a portable bundle to another machine; individual commands remain advanced controls.
-- Explained how Codex prepares missing lessons from confirmed evidence, removes private context, checks destination applicability and presents one batch review of lesson changes before applying them.
-- Preserved source repositories during transfer, explicit human approval, applicability and version boundaries, lifecycle links, conflict handling and idempotent imports.
-- Retained schema 5, record formats and deterministic helper interfaces. Source/package preparation and fresh host acceptance remain separate from publication.
+When you ask to reuse lessons, Codex can start from bugs it recorded during everyday work. It removes private details and shows you the proposed lessons together. You choose which ones to add to the new project.
 
 ## [2.2.1] - Directory publication reported 2026-10-01
 
-Directory publication is separate from the corresponding GitHub source update, tag and Release.
-
-### Fixed
-
-- Delivered canonical request and proof examples in managed WORKFLOW for ordinary engineering turns, explicit cancellation and fresh file-only recovery.
-- Required immediate record validation after intake and withdrawal and structural validation on recovery.
-- Added explicit READY/NOT_READY outcome reports and a failing --require-ready mode for pending acceptance.
-- Added a read-only exact-package acceptance guard before publication recommendations; package consistency alone does not imply readiness.
-- Preserved schema 5, plans schema 2 and request/contract schema 1. Fresh host acceptance remains mandatory and publication is separate.
+Ask whether a task can finish and see `READY` or `NOT_READY` with its outstanding conditions. Codex checks new requests and cancellations as it records them, so another chat can recover what you actually asked for. The GitHub release followed on October 4.
 
 ## [2.2.0] - Directory publication reported 2026-09-30
 
-### Added
-
-- Added durable user-request intake, conflict resolution and following-slice routing that survives context compaction through repository records.
-- Added JSON acceptance contracts, explicit evidence targets and completion receipts for new plans.
-- Added read-only plan status and transactional plan complete operations that reject open prerequisites, unresolved scoped requests and invalid proof.
-- Added managed workflow guidance and schema 5 migration from schemas 2, 3 and 4 with historical closed dispositions and review-on-resume handling of legacy unfinished plans.
-- Added synthetic continuity, closure, migration and extracted-package regressions. Fresh host behavior and publication remain separate acceptance gates.
-
-### Changed
-
-- Plan index format is schema 2; contracts and request registries use schema 1. Existing knowledge-transfer formats remain unchanged.
-- Bootstrap, adoption and upgrade deliver workflow routing and request owners while preserving project content.
-- Transactions verify written destinations after final validation and preserve divergent concurrent writes during rollback.
+Changing your mind became part of the project record. Codex keeps original requests, routes a compatible change into the current plan, holds a conflict for clarification and leaves a separate task for later. A plan can close only when its own requirements have evidence. Older projects keep their history when moving to the new records.
 
 ## [2.1.1] - 2026-09-15
 
-### Changed
-
-- Made `Built for Codex` the permanent product descriptor and positioned ChatGPT as a companion for explanations, supplied project files and portable knowledge bundles.
-- Rewrote the primary onboarding around concrete developer workflows: resuming long Codex work, preserving acceptance boundaries, coordinating multi-phase migrations and reusing verified failure knowledge.
-- Aligned plugin descriptions, skill metadata, capabilities, starter prompts and discovery evaluations with Codex-first activation and explicit negative cases.
-- Updated the versionless social preview with the `BUILT FOR CODEX` eyebrow while preserving the approved logo, alignment, tagline and record labels.
-- Kept schema 4, command interfaces, repository record formats and knowledge transfer formats unchanged.
+The guides clarified how to work in each host. Codex works directly in the repository. ChatGPT can help with the project material you give it. The update improved discovery and starter requests while preserving the existing project format.
 
 ## [2.1.0] - 2026-09-15
 
-### Added
+You can take a useful lesson from one project to another. Codex prepares a portable copy for review and checks that it fits the destination. You choose what to share. Importing the same lesson twice skips the duplicate, and conflicting versions require a decision.
 
-- Added a user-owned reusable failure knowledge library that moves directly between the user's repositories or through a deterministic portable JSON bundle.
-- Added reviewed `knowledge list`, `prepare`, `approve`, `revise`, `retire`, `remove`, `export` and `import` workflows with target applicability previews, conflict detection and idempotent replay.
-- Added schema 4 migration that preserves proven user lessons, keeps private lessons local and removes old release-managed seed entries without losing unresolved local changes.
+## [2.0.5] - 2026-09-15
 
-### Changed
-
-- Replaced the publisher-managed shared knowledge model with repository-local project and reusable registries controlled entirely by the user.
-- Updated plugin discovery metadata and the third Directory starter prompt around the cross-project knowledge workflow.
-- Reworked public documentation to explain who Project OS is for, how reusable failure knowledge compounds and how ChatGPT and Codex transfer it without automatic upload or a central service.
-- Refreshed the final social preview alignment for the Resume identity introduced in 2.0.5.
-
-### Deprecated
-
-- Changed `sync-knowledge` into a read-only compatibility notice that directs users to explicit knowledge import.
-- Kept `knowledge propose-shared` as a read-only alias for `knowledge prepare` during the 2.1.0 transition.
-
-## [2.0.5] - 2026-09-15 - Universal Plugin Directory and GitHub
-
-### Added
-
-- Added a read-only `overview` route that explains what Project OS does, how it works and when a developer should use it without requiring repository files.
-- Added a discovery golden set with direct, indirect, incomplete, negative and edge cases for ChatGPT and Codex activation checks.
-- Added an explicit cross-project failure-knowledge lifecycle that keeps project evidence local, sanitizes reusable lessons and requires deliberate review before reuse.
-
-### Changed
-
-- Replaced the first Directory starter prompt with a product overview while retaining starter-package creation and existing-setup review as the other two entry points.
-- Tightened plugin and skill metadata around resumable engineering work, repository continuity, evidence and reusable failure knowledge.
-- Replaced the previous identity mark with a filled Resume symbol and refreshed the repository and social-preview artwork around the 2.0.5 positioning.
-- Reworked the README and architectural explanation for developers so the audience, immediate benefits and compounding knowledge value are clear before setup details.
-- Documented conservative implicit activation for clear Project OS continuity requests while excluding ordinary coding and generic project management.
-- Kept technical setup, usage, reference and packaging guidance synchronized with the 2.0.5 behavior and release gates.
+You can ask what Project OS does before giving it a repository. The walkthrough starts with a concrete case of returning to unfinished work and explains how a confirmed failure can become a lesson you choose to reuse.
 
 ## [2.0.4] - 2026-09-14
 
-### Changed
-
-- Made the Universal Plugin Directory the primary installation route for ChatGPT and Codex, with the tagged standalone skill documented as a Codex-only alternative.
-- Added the public Directory page to the README and setup guide, paired `@Engineering Project OS` and `$project-os` usage, update guidance and explicit repository-input boundaries.
-- Reworked the README and architectural explanation around resumable engineering state while keeping setup, usage, reference, packaging, security and legal documents technical.
-- Added ChatGPT and Codex capability metadata, reviewer guidance and starter prompts.
-- Added a package gate that rejects hard-wrapped Markdown prose or list items and normalized public Markdown to one physical line per paragraph or item.
-- Replaced file-upload instructions in the three ChatGPT starter buttons with outcome-focused setup, starter-package and review requests.
-- Allowed ChatGPT setup advice and starter-package generation to begin from a project description or selected files while keeping existing-setup claims evidence-based.
-- Documented full repository ZIP uploads as an optional deep-inspection input rather than the normal entry point.
-- Included all changes from the Directory-only 2.0.2 and 2.0.3 versions in the GitHub 2.0.4 release line.
-
-### Fixed
-
-- Enabled implicit skill exposure when the plugin is selected so ChatGPT can invoke Project OS.
-- Prevented the ChatGPT workflow from treating an empty host workspace as the supplied repository or falling back to a generic audit when repository files are missing.
-- Kept `skills/project-os/agents/openai.yaml` within the accepted policy schema by using only `allow_implicit_invocation: true`.
-- Increased all packaged SVG canvas dimensions to satisfy Directory validation.
+The GitHub release brought together the two preceding Directory updates. Clearer starter prompts let you begin with a project description, ask for a setup proposal or supply files for an inspection. The guides explain how to update an installation and how much project material each task needs.
 
 ## 2.0.3 - 2026-09-14 - Universal Plugin Directory only
 
-### Changed
-
-- Made the Universal Plugin Directory the primary installation route for ChatGPT and Codex, with the tagged standalone skill documented as a Codex-only alternative.
-- Added the public Directory page to the README and setup guide, paired `@Engineering Project OS` and `$project-os` usage, update guidance and explicit repository-input boundaries.
-- Reworked the README and architectural explanation around resumable engineering state while keeping setup, usage, reference, packaging, security and legal documents technical.
-- Added ChatGPT and Codex capability metadata, reviewer guidance and starter prompts that ask for repository files when a ChatGPT conversation has none.
-- Added a package gate that rejects hard-wrapped Markdown prose or list items and normalized public Markdown to one physical line per paragraph or item.
-
-### Fixed
-
-- Enabled implicit skill exposure when the plugin is selected so ChatGPT can invoke Project OS.
-- Prevented the ChatGPT workflow from treating an empty host workspace as the supplied repository or falling back to a generic audit when repository files are missing.
-- Kept `skills/project-os/agents/openai.yaml` within the accepted policy schema by using only `allow_implicit_invocation: true`.
-- Increased all packaged SVG canvas dimensions to satisfy Directory validation.
+The Directory became the main installation route. The plugin could be discovered when selected in ChatGPT, and the guides explained what files to supply before asking for an assessment of an existing project.
 
 ## 2.0.2 - 2026-09-14 - Universal Plugin Directory only
 
-### Changed
-
-- Enabled the Project OS skill in both ChatGPT and Codex.
-- Replaced Codex-only `$project-os` starter prompts with product-neutral prompts suitable for the shared Universal Plugin Directory listing.
-- Updated plugin and skill metadata to explain explicit invocation in each product.
+The Directory package enabled the skill in both ChatGPT and Codex. Shared starter prompts made sense in either host.
 
 ## [2.0.1] - 2026-09-14
 
-### Fixed
-
-- Anchored filesystem mutation and rollback to directory descriptors so parent symlink swaps cannot redirect writes; unsupported write environments now fail closed.
-- Bound JSON parsing and concurrency hashes to the same byte snapshot across upgrade, sync and Program lifecycle operations.
-- Rejected implicit release downgrades and guarded plan state throughout Program closure.
-- Detected unprefixed PKCS#8 private-key markers in shared-knowledge sanitization.
-- Handled non-object package.json values with a diagnostic instead of a traceback.
-- Corrected the Expo bootstrap reviewer case and documented blocked-plan resumption.
-- Corrected the copyright holder and author attribution to Pavel Bochkov Rastopchin.
-
-### Changed
-
-- Added public Privacy Policy, Terms and support metadata for the skills-only package.
-- Aligned Codex-only metadata, listing assets and explicit invocation settings.
-- Added reproducible ZIP packaging with complete public documentation, self-contained reviewer fixtures and extracted-artifact tests. Directory submission remains an independent distribution step.
-- Kept this repository's working records local and added a publication check that preserves public plugin metadata, bundled templates and synthetic fixtures.
+Updates gained protection against concurrent edits, redirected writes and accidental downgrades. The release also introduced a reproducible ZIP with its own documentation and review examples, plus public privacy and support information.
 
 ## [2.0.0] - 2026-09-13
 
-### Changed
-
-- Replaced installation profiles with one permanent Standard system and an explicit temporary Program lifecycle.
-- Made short natural-language `$project-os` requests the primary Codex interface and added read-only help for discovering every supported request.
-- Added deterministic Program start, status and close operations with complete contract validation.
-- Added SHA-256 checked, tamper-evident archives for closed Program contracts.
-- Added one conflict-checked helper upgrade operation with caught-failure rollback for release, schema, managed-content and lifecycle migrations.
-- Advanced the repository manifest to schema 3 and aligned release surfaces on version 2.0.0.
-- Documented safe self-hosting with a stable installed skill and candidate source helper.
-- Added vector identity assets and aligned plugin and skill presentation metadata.
-- Updated CI actions to current Node 24-based major releases.
+One permanent Standard setup replaced the installation profiles. When a job needs several phases, you can open a temporary Program and archive its contract when finished. Natural-language requests became the normal way to operate Project OS. Existing projects gained a single conflict-checked upgrade with rollback on failure.
 
 ## [1.0.1] - 2026-09-13
 
-### Changed
-
-- Clarified skill invocation, repository integration, everyday usage and release version alignment.
-- Made the standalone GitHub skill the documented installation path.
-- Aligned package metadata, generated repository metadata and bundled knowledge on one release version.
-- Made repository and managed knowledge version mismatches fail the Project OS checker.
-- Added lockstep release validation and documented the uniform managed-content upgrade workflow.
+The setup guide explained how to install the standalone skill from GitHub, connect it to a repository and use it day to day. The checker began detecting mismatched release versions in managed project files.
 
 ## [1.0.0] - 2026-09-13
 
-### Added
-
-- Stack-agnostic Project OS manifest with explicit record mappings.
-- Non-destructive initialization and adoption of existing project systems.
-- Service, web, mobile, data and delivery capability packs.
-- React Native and Expo ecosystem overlay for the mobile pack.
-- Deterministic detection, initialization, adoption, consistency checking and knowledge synchronization.
-- Sanitized project and shared failure-knowledge lifecycle with conflict detection.
-- Portable package manifests and repository-local packaging metadata.
+The first release put plans, context, findings and lessons in ordinary repository files. You could initialize a fresh project or adopt existing project records while preserving owned files. Optional guidance covered services, web, mobile, data and delivery work.
 
 [1.0.0]: https://github.com/innrvoice/engineering-project-os/releases/tag/v1.0.0
 [1.0.1]: https://github.com/innrvoice/engineering-project-os/compare/v1.0.0...v1.0.1
@@ -278,3 +82,9 @@ Directory publication is separate from the corresponding GitHub source update, t
 [2.0.5]: https://github.com/innrvoice/engineering-project-os/compare/v2.0.4...v2.0.5
 [2.1.0]: https://github.com/innrvoice/engineering-project-os/compare/v2.0.5...v2.1.0
 [2.1.1]: https://github.com/innrvoice/engineering-project-os/compare/v2.1.0...v2.1.1
+[2.2.0]: https://github.com/innrvoice/engineering-project-os/commit/751cfe03e2b1fc03d2a2c793586dbe4a686ce4c4
+[2.2.1]: https://github.com/innrvoice/engineering-project-os/releases/tag/v2.2.1
+[2.2.2]: https://github.com/innrvoice/engineering-project-os/commit/c7fd7f660d60cb418406dcd94ba704168d334fde
+[2.2.3]: https://github.com/innrvoice/engineering-project-os/releases/tag/v2.2.3
+[2.2.4]: https://github.com/innrvoice/engineering-project-os/releases/tag/v2.2.4
+[2.3.0]: https://github.com/innrvoice/engineering-project-os/releases/tag/v2.3.0

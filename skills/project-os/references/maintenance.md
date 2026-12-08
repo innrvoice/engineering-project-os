@@ -67,7 +67,7 @@ printf '%s\n' '{"outcome":"Fixed the setup link.","verified":"Checked the destin
 
 Here `helper` and `repo` are the selected helper and repository paths. Use the actual result. A successful write returns CURRENT. An active contract supplies outstanding obligations and the first pending gate's next action. Preserve any separate task follow-up. With no active plan, an active Program still governs the next steps.
 
-On a base mismatch, read brief and inspect the changed owners. Keep both outcomes, then save with the base of that reconciled read. A finding you just recorded also changes the base. A stale receipt can have a usable base when its current owners are structurally valid. A malformed structure requires repair before a write. An older installed helper can still use its supported Markdown draft, preview and checkpoint check.
+When a write will follow, add `--save-base` to your first brief and use its `base_ref` as `$base`. After editing project records, run `brief --target "$repo" --after-edit "$base" --save-base`. Check the paths and contents against your edits and pass this reply's `base_ref` to the save. The helper reads the exact version from the temporary file. Inspect unfamiliar changes before saving. Older helpers can still use their supported Markdown draft, preview and checkpoint check.
 
 For a full handoff, use `checkpoint --draft <markdown> --expect-base <base>`. A draft has Updated, Execution state, Active plan, Outcome, Verified, Remaining and Next action lines. Use `--dry-run` to preview. A guarded close writes its own idle receipt. Read-only checks use `checkpoint --check --json` or the next session's brief.
 
@@ -88,6 +88,10 @@ Before opening, checkpointing, resuming or closing a plan:
 
 Keep exactly one active plan while execution is running. A plan file is not a transcript.
 
+To start a task the user previously put off and now wants, use `plan start --target <repository> --id <plan-id> --expect-base <base>`. It keeps the original request and checks. An active task or an unfinished predecessor keeps the scheduled task waiting.
+
+Use `plan open --target <repository> --expect-base <base> --input -` for the first unmet condition of a new active outcome. The connected WORKFLOW has a complete example. It takes the exact original request plus the outcome, condition, target and next action. For an independent outcome that needs its own acceptance plan later, add `--later` and include the agreed timing in `next_action`. The helper retains the current plan and links the future request to its own pending check. For changes to an active outcome use `request record` with the checks list in WORKFLOW. The helper updates the contract, requests and checkpoint in one transaction.
+
 At checkpoint, capture and route material user additions, update only supported contract gates, rewrite `STATE.md` as a compact handoff and leave one exact next action. Report implementation, proof and target, obligations remaining for closure, owner decisions or authorization and following slices.
 
 Never write `done` manually. Close through the guarded helper only with its required evidence and implemented or explicitly withdrawn scoped requests. Blocking preserves the exact unmet condition and resume point. Supersession names the replacement or next decision and does not rewrite the old plan.
@@ -104,7 +108,7 @@ Apply the managed WORKFLOW on ordinary engineering turns without requiring a Pro
 
 On explicit withdrawal, keep the original source_text unchanged and quote the complete relevant cancellation wording verbatim in decision before explaining the disposition. Do not replace the original request with the cancellation or retain only a translated summary. Apply the same original-wording rule to a knowledge approval, including its selection, conditions and exclusions. The helper validates stored records and proof, not whether an agent copied the original conversation accurately; a passing check or current receipt does not establish that fidelity.
 
-The index owns status and contract_path. Plan Markdown describes implementation and decisions, not a second acceptance register. The adjacent JSON contract owns gates. Requests own intake and routing. STATE links the current checkpoint. Read the connected WORKFLOW canonical intake and proof examples and the plans README contract template. Use literal request keys origin_plan, target_plan, relation, source_text, recorded_on, status, gate_ids and decision. Validate and repair records immediately after intake, routing, withdrawal and revision before continuing application work. Increment contract revision on material outcome changes, record the reason and controlling request in Markdown and reassess evidence before attaching it to the new revision.
+The index owns status and contract_path. Plan Markdown describes implementation and decisions, not a second acceptance register. The adjacent JSON contract owns gates. Requests own intake and routing. STATE links the current checkpoint. The connected plans README gives the request and contract examples. Use the connected WORKFLOW to save the updated handoff. Use literal request keys origin_plan, target_plan, relation, source_text, recorded_on, status, gate_ids and decision. Validate and repair records immediately after intake, routing, withdrawal and revision before continuing application work. Increment contract revision on material outcome changes, record the reason and controlling request in Markdown and reassess evidence before attaching it to the new revision.
 
 Before resuming any legacy_uncontracted plan, including an already active one, review a contract from current instructions and repository evidence, preview the attachment and remove its migration mark. An old closed disposition stays legacy_closed and is not newly verified. Preserve the old plan and its unverified obligations on supersession.
 
@@ -120,8 +124,10 @@ Use --id when no single active plan exists. Status reports READY or NOT_READY fo
 
 Prepare a UTF-8 checkpoint draft in a temporary file outside repository record owners. Preserve relevant verified state and report the finished outcome, its evidence and remaining independent work. The draft must declare Execution state: idle and Active plan: none on separate lines and contain at most 78 lines, reserving two lines for the helper receipt within the 80-line STATE limit. Existing closure narratives remain supported; the helper does not invent missing narrative fields. Preview closure:
 
+Use the base from the brief you read before deciding to close this plan.
+
 ~~~shell
-python3 /absolute/path/to/project-os/scripts/project_os.py plan complete --target /path/to/repository --id 001 --checkpoint /path/to/checkpoint.md --dry-run
+python3 /absolute/path/to/project-os/scripts/project_os.py plan complete --target /path/to/repository --id 001 --checkpoint /path/to/checkpoint.md --expect-base "$base" --dry-run
 ~~~
 
 Review the entire transition, completion receipt and checkpoint receipt, then apply the identical command without --dry-run. The helper guards the index, SYSTEM, STATE, plan, contract, request registry, checkpoint owner records and proof snapshots; it validates resulting state and written files before success. It updates only the index and STATE, writes a checkpoint receipt bound to the post-transition index and validates CURRENT inside the same transaction. Successors remain planned. A failed gate, stale proof, unresolved request, write failure, stale resulting checkpoint or concurrent input change prevents completion. Do not substitute a manual status edit or call a prerequisite independent to bypass closure.

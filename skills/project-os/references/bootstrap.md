@@ -8,7 +8,7 @@ Resolve `scripts/project_os.py` relative to the installed Project OS skill direc
 
 1. Resolve the repository root and inspect Git status without modifying files.
 2. Read applicable `AGENTS.md` or `AGENTS.override.md` files from the root to the working directory.
-3. Inspect tracked configuration, lockfiles, CI, Makefiles, task runners and current documentation.
+3. List the files first (`git ls-files` for tracked files or `rg --files --hidden -g '!.git'` for workspace files). Read configuration, lockfiles, CI, task runners and documentation from the returned paths. Use a Makefile or package manifest only if the listing contains it.
 4. Identify authoritative product, architecture, API, security and operational sources. A filename alone does not prove authority.
 5. Detect capability signals, then justify each selected pack and overlay from repository evidence.
 6. Classify the connection path: clean bootstrap, preservation of an existing root `AGENTS.md` or adoption of compatible existing owners.
@@ -42,15 +42,15 @@ Do not initialize when the dry run reports a Project OS owner, unsafe path or oc
 
 ## Existing root AGENTS.md
 
-Preserve the file. Propose the smallest explicit routing needed for `.agents/CONTEXT.md` and `.agents/STATE.md`. Apply that reviewed routing without replacing existing instructions, then use the narrow preservation flag.
+Preview the connection directly in the repository. The `--add-missing-routes` flag shows what the helper would add to the existing instructions. You can read the proposed links to the project's context and last handoff before writing a file.
 
 Run this in Terminal with the installed helper path resolved:
 
 ~~~shell
-python3 /absolute/path/to/project-os/scripts/project_os.py init --target /path/to/repository --packs auto --overlays auto --allow-existing-agents --dry-run
+python3 -B /absolute/path/to/project-os/scripts/project_os.py init --target /path/to/repository --packs auto --overlays auto --add-missing-routes --dry-run
 ~~~
 
-The helper refuses the flag until both routes are present. Apply the same command without `--dry-run` only after confirming that `AGENTS.md` will be preserved.
+Check that the preview preserves the owner's instructions. Apply the reviewed command without `--dry-run` when authorized. The older `--allow-existing-agents` flag requires both links to be present already.
 
 ## Existing compatible control plane
 
@@ -77,7 +77,11 @@ Do not infer an active Program merely because `PROGRAM.md` exists. Adoption fail
 1. Merge only routing and lifecycle rules compatible with the existing `AGENTS.md`.
 2. Fill `.agents/CONTEXT.md` with verified authority, architecture, commands and boundaries.
 3. Remove unjustified packs or overlays. Add nested instructions only for genuinely different scopes.
-4. Keep `.agents/STATE.md` idle until a concrete resumable plan is opened.
+4. Finish editing CONTEXT and all other setup files first. Then get the current `base` with the command below and use it for the four-field save in the [maintenance guide](maintenance.md#save-findings-and-a-current-handoff). A new installation reports a missing first receipt until this save. Check that this is the only error and that structure is PASS. The base changes when you edit CONTEXT. Keep existing plans and pending conditions when adopting project records.
+
+   ~~~shell
+   python3 -B "$helper" brief --target "$repo" --json
+   ~~~
 5. Run the checker:
 
    ~~~shell

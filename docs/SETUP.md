@@ -1,8 +1,8 @@
 # Setup
 
-Install Engineering Project OS, then ask Codex to connect the repository you want to work in. Installation makes the skill available; connection creates or adopts that repository's working records.
+Install Engineering Project OS, then open the project where you want to use it. You connect that project once. From then on Codex has somewhere to leave the decisions and checks the next chat will need.
 
-This guide targets Project OS 3.0.0 source. Verify release availability and the version resolved by the chosen channel separately. Versioned URLs below require the matching published tag; a candidate checkout does not make those URLs available. Before publication, evaluate a frozen supplied candidate in isolation without replacing the installed stable copy.
+Already using 2.3.0? [Upgrade your project in place](#upgrade-to-300) to keep the decisions and unfinished work Codex has saved.
 
 ## Requirements
 
@@ -16,9 +16,9 @@ Codex inspects existing instructions and configuration. You do not need to choos
 
 ## Install from the Plugin Directory
 
-1. Open the [Engineering Project OS card in the Plugin Directory](https://chatgpt.com/plugins/plugins_6aa793523ba481918ea921c5438d98c9) and check the version offered. It must match 3.0.0 when validating this source version.
+1. Open the [Engineering Project OS card in the Plugin Directory](https://chatgpt.com/plugins/plugins_6aa793523ba481918ea921c5438d98c9) and check the version offered.
 2. Use the plus button to install, as described in [OpenAI's plugin guide](https://learn.chatgpt.com/docs/plugins).
-3. Start a new Codex chat in your repository. Ask Codex to verify the selected Directory source and actual installed helper version, then [connect the repository](#connect-a-repository). An earlier installed release does not test this candidate.
+3. Start a new Codex chat in your repository. Ask which copy it selected and which version is installed, then [connect the repository](#connect-a-repository).
 
 <a id="2-inspect-the-repository"></a>
 <a id="3-preview-and-connect"></a>
@@ -32,15 +32,13 @@ Open the intended repository and send:
 $project-os Help me set up Project OS for this repository and start with a safe preview.
 ~~~
 
-Codex inspects Git state, instructions and existing records. It chooses a fresh setup, preserves existing instructions or adopts compatible records. You do not select the internal operation yourself.
+Codex checks the repository, reads your instructions and looks for earlier Project OS records. If it finds compatible records, it can connect those. Otherwise it shows you the files a new setup would need.
 
 Before writing, Codex shows the proposed files and explains what it will preserve. Review that preview and approve the proposed connection. If the root, ownership or existing instructions are ambiguous, Codex asks for the decision it needs instead of replacing them.
 
-Codex can read project records in its standard workspace sandbox. If the host protects `.agents/` from writes, authorize the specific previewed helper operation when Codex requests it. With read-only access you can inspect the project and resume the upgrade later. Your existing installation and records stay available. [Codex permission profiles](https://developers.openai.com/codex/permissions/)
+Codex can read the project records with standard workspace access. If Codex needs permission to write to `.agents/`, approve the change you just previewed. With read-only access you can inspect the project now and finish connecting it later. [Codex permission profiles](https://developers.openai.com/codex/permissions/)
 
-The result is a connected repository in Standard mode, with context, working records and instruction routing. Setup preserves project authority and safe unrelated namespaces. It does not open a plan, start a Program or change application code. Adoption preserves compatible records and their ownership.
-
-After setup, Codex checks and reports the changed files. Start a new chat to load the repository instructions. Then ask for normal engineering work without a Project OS prefix.
+After setup, Codex checks the records and shows you which files changed. The everyday setup is called Standard. Start a new chat in the same repository to load its instructions. You can give Codex an ordinary task like "fix the missing-input crash" without a Project OS prefix.
 
 For a read-only assessment, ask `$project-os inspect`. Exact operations are in [Reference](REFERENCE.md#project-os-requests).
 
@@ -59,7 +57,7 @@ $project-os upgrade
 
 Codex previews the upgrade and applies the reviewed operation after authorization, then checks records and changed paths. Locally modified managed content requires an ownership decision before overwriting.
 
-After the upgrade, Codex runs a brief. A current checkpoint from 2.2.3, 2.2.4 or 2.3.0 retains its text, completed-plan ID and freshness when only release metadata changes among its inputs. A previously stale checkpoint keeps its original bytes for reconciliation. An active plan keeps its pending approvals. Running the same upgrade again on the migrated project produces no changes.
+After the upgrade, Codex checks where you left off. With 2.2.3, 2.2.4 or 2.3.0, an up-to-date progress note keeps its wording and still names any plan you finished, provided only the release information changed. If the note was already out of date, Codex keeps the original so you can see what changed. Pending decisions stay open. Running the same upgrade again leaves the files as they are.
 
 ## Legacy finding proof ownership
 
@@ -78,7 +76,7 @@ codex plugin marketplace add innrvoice/engineering-project-os --ref main
 codex plugin add engineering-project-os@engineering-project-os
 ~~~
 
-The catalog comes from `main`; this checkout's plugin entry pins the source to `v3.0.0`. The published catalog can still name an earlier release, so verify the resolved source and actual helper bytes. Registering `main` does not select an uncommitted candidate checkout. For an existing marketplace registration, refresh it in Terminal:
+The first command adds the catalog from `main`. The second installs the release pinned in that catalog. If you've already added the marketplace, refresh it in Terminal.
 
 ~~~shell
 codex plugin marketplace upgrade engineering-project-os
@@ -89,7 +87,7 @@ Start a new Codex chat afterward. Codex must verify the selected installation an
 
 ## Standalone Codex skill
 
-After the matching tag is published, send this message in Codex chat for a skill-only installation, not Terminal:
+To install just the skill, send this message in a Codex chat.
 
 ~~~text
 $skill-installer Install project-os from https://github.com/innrvoice/engineering-project-os/tree/v3.0.0/skills/project-os

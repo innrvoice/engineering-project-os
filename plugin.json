@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "engineering-project-os",
   "version": "3.0.0",
-  "description": "Resume long-running engineering work in Codex from decisions, evidence and checkpoints in your repository.",
+  "description": "Let Codex keep track of what you decided, what you changed your mind about and what you left for later.",
   "author": {
     "name": "Pavel Bochkov Rastopchin",
     "url": "https://github.com/innrvoice"
@@ -10,31 +10,31 @@
   "homepage": "https://github.com/innrvoice/engineering-project-os",
   "repository": "https://github.com/innrvoice/engineering-project-os",
   "license": "MIT",
-  "keywords": ["codex", "developer-tools", "engineering-workflow", "repository", "project-state", "continuity", "failure-knowledge", "cross-project", "engineering-memory"],
+  "keywords": ["codex", "developer-tools", "project-memory", "decisions", "handoff", "bug-fixes"],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Engineering Project OS",
-        "shortDescription": "Developer workflows for Codex",
-        "longDescription": "Codex reads the current plan, recovers pending decisions and records what changed before the next session. Keep evidence in the repository and bring reviewed lessons into another project you own. Preview changes when connecting or upgrading an existing project.",
+        "shortDescription": "Keep decisions across chats",
+        "longDescription": "Change your mind about a feature, leave the code for later and pick it up in a new chat. Codex keeps notes in your project so it can find the latest decision and the check that caught a similar bug last time. You can also choose a lesson to bring into another project you own.",
         "developerName": "Pavel Bochkov Rastopchin",
         "category": "Developer Tools",
         "capabilities": [
-          "Resume Codex work across sessions",
-          "Keep plans, decisions and evidence with the repository",
-          "Capture verified failure knowledge",
-          "Reuse reviewed lessons across your own projects"
+          "Pick up a task you left for later",
+          "Find the decision that replaced an earlier one",
+          "Find what caught a similar bug last time",
+          "Choose which lessons to reuse in another project"
         ],
         "websiteURL": "https://github.com/innrvoice/engineering-project-os",
         "supportURL": "https://github.com/innrvoice/engineering-project-os/issues",
         "privacyPolicyURL": "https://github.com/innrvoice/engineering-project-os/blob/main/docs/PRIVACY.md",
         "termsOfServiceURL": "https://github.com/innrvoice/engineering-project-os/blob/main/docs/TERMS.md",
         "defaultPrompt": [
-          "Read this project's handoff and tell me the next action and which decisions are still open.",
-          "Help me set up Project OS for this repository and start with a safe preview.",
-          "Help me reuse verified failure knowledge from an earlier project in this one."
+          "Where did we leave off? Is anything still waiting on me?",
+          "Help me connect this project. Show me what would change first.",
+          "Did we fix anything in my other project that could help here? Show me what you found before adding it."
         ],
-        "brandColor": "#789F25",
+        "brandColor": "#30253A",
         "composerIcon": "./assets/icon.svg",
         "logo": "./assets/logo.svg"
       }

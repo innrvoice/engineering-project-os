@@ -1,6 +1,6 @@
 # Project OS records
 
-This directory stores repository-local working state for resumable engineering tasks. `AGENTS.md` routes Codex to the relevant records; it does not load every file for every request.
+If you want to see where work stopped, open `STATE.md`. It tells you what was checked, what's still open and what to do next. Open `evidence/` for the command and result behind a check. Codex finds the files it needs through the repository's `AGENTS.md`.
 
 - `SYSTEM.json`: schema, Project OS release, mode, path mappings, capability packs, overlays and managed-guidance baselines.
 - `WORKFLOW.md`: managed rules for intake, recovery and guarded closure.

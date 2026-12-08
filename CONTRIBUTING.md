@@ -1,11 +1,11 @@
 # Contributing
 
-Contributions are welcome when they make work easier to resume, lessons safer to reuse or repository changes easier to trust. This page is for people changing the plugin. To use it in a project, start with [Setup](docs/SETUP.md) and [everyday usage](docs/USAGE.md).
+If you're changing the plugin, the checks below run against a fresh clone. You can try a change without installing it over the copy you use for your own work. To use the released plugin in a project, see [Setup](docs/SETUP.md) and [everyday usage](docs/USAGE.md).
 
 ## Development setup
 
 1. Fork and clone the repository.
-2. Use Python 3.9 or newer on macOS or Linux. Runtime dependencies are not required.
+2. Use Python 3.9 or newer on macOS or Linux. The helper uses the Python standard library.
 3. Create a focused branch for one observable outcome.
 4. Preserve unrelated worktree changes.
 5. Run the complete checks before opening a pull request.
