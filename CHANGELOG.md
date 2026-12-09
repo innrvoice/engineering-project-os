@@ -2,13 +2,17 @@
 
 Project OS started as a way to leave engineering work in the repository so the next chat could pick it up. These entries describe what changed for someone using it. Dates refer to GitHub releases unless the entry names the Directory.
 
+## 3.0.1
+
+A finished plan can use a file that a future upgrade needs to edit. For example, you might have used `AGENTS.md` to show which rule you agreed on. The upgrade now saves the exact copy the plan approved before updating the working file. The preview shows where that copy will go. Your plan stays closed and you can check its original evidence afterward.
+
 ## 3.0.0
 
 You can change your mind before anyone writes the code. Codex can save your original words, link the new decision to the one it replaced and look it up when a later chat touches the same part of the app. In one comparison, we changed the order of two settings after first asking to remove one of them. A fresh chat with 3.0 made the revised change on both screens. [What the next chat built and what it cost](EFFICIENCY.md)
 
 Small jobs can fit around a larger one. You can fix a typo while a release waits for a phone check. The next chat sees both the edit and the check you still owe. If another chat has changed the plan in the meantime, Codex reads that decision before saving. You can also ask it to leave something for after the release.
 
-3.0 runs in Codex. The separate ChatGPT workflow ends with 2.3.0. You can upgrade a project from 2.2.3, 2.2.4 or 2.3.0 in the folder you already use. When the release information is the only change to the inputs of a current progress note, the upgrade preserves its wording and the identity of any plan it closed. If the note was already out of date, you keep the original so Codex can see what changed. [Upgrade an existing project](docs/SETUP.md#upgrade-to-300)
+3.0 runs in Codex. The separate ChatGPT workflow ends with 2.3.0. You can upgrade a project from 2.2.3, 2.2.4 or 2.3.0 in the folder you already use. When the release information is the only change to the inputs of a current progress note, the upgrade preserves its wording and the identity of any plan it closed. If the note was already out of date, you keep the original so Codex can see what changed. [Upgrade an existing project](docs/SETUP.md#upgrade-to-301)
 
 ## [2.3.0] - 2026-11-03
 

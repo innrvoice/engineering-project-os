@@ -12,7 +12,7 @@ We tried it with a change I'd actually asked for. I picked a fix, changed my min
 
 <a id="legacy-directory"></a>
 
-[Install Engineering Project OS from the Directory](https://chatgpt.com/plugins/plugins_6aa793523ba481918ea921c5438d98c9). Already using 2.3.0? [Upgrade your existing project to 3.0.0](docs/SETUP.md#upgrade-to-300). The [setup guide](docs/SETUP.md) also covers GitHub and standalone installations.
+[Install Engineering Project OS from the Directory](https://chatgpt.com/plugins/plugins_6aa793523ba481918ea921c5438d98c9). Already using Project OS? [Upgrade your existing project to 3.0.1](docs/SETUP.md#upgrade-to-301). The [setup guide](docs/SETUP.md) also covers GitHub and standalone installations.
 
 <a id="what-it-gives-a-developer"></a>
 <a id="what-is-installed"></a>

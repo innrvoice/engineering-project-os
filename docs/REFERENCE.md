@@ -1,6 +1,6 @@
 # Reference
 
-Use this reference when you need an exact command, field or rule for Project OS 3.0.0 source. Verify the selected installation and actual release availability separately. Start with [Setup](SETUP.md) to connect a repository or [Usage](USAGE.md) for everyday requests to Codex.
+Use this reference when you need an exact command, field or rule for Project OS 3.0.1 source. Verify the selected installation and actual release availability separately. Start with [Setup](SETUP.md) to connect a repository or [Usage](USAGE.md) for everyday requests to Codex.
 
 ## Find a topic
 
@@ -214,6 +214,8 @@ Each adjacent contract has schema_version 1, plan_id matching the index, a posit
 
 A proof has path, sha256, checked_on, target and revision. path is a safe repository-relative regular file without symlinks. sha256 is sha256: plus its 64-digit hexadecimal digest. checked_on is canonical YYYY-MM-DD, target equals the gate's target and revision equals the current contract revision. Local proof cannot satisfy a differently named remote target. Changed, missing or stale proof fails validation. The helper checks recorded consistency; it cannot judge whether the file establishes the claimed behavior or whether external state has changed since observation.
 
+When upgrade would replace evidence for a completed plan, SYSTEM records its original path and hash under `plan_evidence_snapshots[plan_id]`. The saved bytes live in `plan-proof-snapshots/<sha256>.bin` under the configured evidence directory. The contract and closure receipt retain their original bytes. Use `plan status --id <id> --json` to find the archived copy under `historical_evidence`. Each subsequent check verifies its hash.
+
 The requests registry has schema_version 1, positive next_id and requests. Every entry has id in R-NNN form, recorded_on in YYYY-MM-DD form, source_text, interpretation, origin_plan, target_plan, relation, status, gate_ids and decision. The counter exceeds all assigned numeric IDs. origin_plan and target_plan may be null during intake; non-null references identify existing plans. gate_ids contains unique IDs within the target contract. decision is text and explains routing or the user's cancellation or replacement.
 
 Copy the complete relevant user wording verbatim into source_text, including applicable shared conditions. Keep summaries and reasoning in interpretation; do not shorten, translate or replace the source with that interpretation. On withdrawal, retain the original source_text and quote the exact cancellation wording in decision before explaining the disposition. Preserve unrelated private material outside this scoped record. The helper can validate stored records but cannot compare them with a conversation it cannot access.
@@ -299,7 +301,7 @@ The portable bundle has this top-level shape:
 {
   "format": "project-os-reusable-knowledge",
   "schema_version": 1,
-  "created_with": "3.0.0",
+  "created_with": "3.0.1",
   "entries": []
 }
 ~~~
@@ -617,7 +619,7 @@ Knowledge import derives default applicability from the destination's selections
 
 Release and file-format versions are separate:
 
-- Release 3.0.0 identifies this source and its package metadata. Verify the actually selected installed skill/helper separately; a connected `project_os_version` must match that helper for validation.
+- Release 3.0.1 identifies this source and its package metadata. Verify the actually selected installed skill/helper separately; a connected `project_os_version` must match that helper for validation.
 - `SYSTEM.schema_version` is 5.
 - Knowledge registries retain their own `schema_version: 1`.
 - The read-only `brief` JSON report has its own `schema_version: 1` and does not replace repository records.

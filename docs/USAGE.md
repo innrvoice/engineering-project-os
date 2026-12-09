@@ -80,7 +80,7 @@ Supply the bundle and destination context to the destination Codex task. Ask whi
 
 ## Upgrade Project OS
 
-Update the installation, then ask `$project-os upgrade` in each repository you want to move. Codex checks the installed version and shows you which files would change. If you've edited a file that the upgrade needs to replace, you'll see that conflict before approving the change. [Upgrade to 3.0.0](SETUP.md#upgrade-to-300)
+Update the installation, then ask `$project-os upgrade` in each repository you want to move. Codex checks the installed version and shows you which files would change. If you've edited a file that the upgrade needs to replace, you'll see that conflict before approving the change. [Upgrade to 3.0.1](SETUP.md#upgrade-to-301)
 
 The upgrade checks and saved checkpoint describe the actual result. Managed files, migration metadata and reviewed historical proof may change; application changes need their own authority. Conflicts stay pending. Do not simulate an upgrade by editing version or schema fields.
 

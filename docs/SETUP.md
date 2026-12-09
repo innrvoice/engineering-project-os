@@ -2,7 +2,7 @@
 
 Install Engineering Project OS, then open the project where you want to use it. You connect that project once. From then on Codex has somewhere to leave the decisions and checks the next chat will need.
 
-Already using 2.3.0? [Upgrade your project in place](#upgrade-to-300) to keep the decisions and unfinished work Codex has saved.
+Already using Project OS? [Upgrade your project in place](#upgrade-to-301) to keep the decisions and unfinished work Codex has saved.
 
 ## Requirements
 
@@ -45,9 +45,11 @@ For a read-only assessment, ask `$project-os inspect`. Exact operations are in [
 <a id="upgrade-to-224"></a>
 <a id="upgrade-to-230"></a>
 
-## Upgrade to 3.0.0
+<a id="upgrade-to-300"></a>
 
-Coming from 2.3.0, keep your existing repository and its records. Both releases use schema 5. Run the upgrade in each connected repository you want to move.
+## Upgrade to 3.0.1
+
+Coming from 2.3.0 or 3.0.0, keep your existing repository and its records. These releases use schema 5. Run the upgrade in each connected repository you want to move.
 
 Update your installation first using the Directory host controls or the [GitHub](#github-marketplace-alternative) or [standalone](#standalone-codex-skill) route below. Then open the connected repository in a new Codex chat and send:
 
@@ -58,6 +60,8 @@ $project-os upgrade
 Codex previews the upgrade and applies the reviewed operation after authorization, then checks records and changed paths. Locally modified managed content requires an ownership decision before overwriting.
 
 After the upgrade, Codex checks where you left off. With 2.2.3, 2.2.4 or 2.3.0, an up-to-date progress note keeps its wording and still names any plan you finished, provided only the release information changed. If the note was already out of date, Codex keeps the original so you can see what changed. Pending decisions stay open. Running the same upgrade again leaves the files as they are.
+
+If a finished plan used a file such as `AGENTS.md` as evidence, the preview shows where its original bytes will be saved. The upgrade can then update the working file and the plan still verifies against the copy it approved. If an open plan relies on the file, Codex shows you which check needs attention first.
 
 ## Legacy finding proof ownership
 
@@ -90,10 +94,10 @@ Start a new Codex chat afterward. Codex must verify the selected installation an
 To install just the skill, send this message in a Codex chat.
 
 ~~~text
-$skill-installer Install project-os from https://github.com/innrvoice/engineering-project-os/tree/v3.0.0/skills/project-os
+$skill-installer Install project-os from https://github.com/innrvoice/engineering-project-os/tree/v3.0.1/skills/project-os
 ~~~
 
-Start a new chat afterward. A standalone skill is pinned to the selected tag. Continue with [connection](#connect-a-repository) or [repository upgrade](#upgrade-to-300).
+Start a new chat afterward. A standalone skill is pinned to the selected tag. Continue with [connection](#connect-a-repository) or [repository upgrade](#upgrade-to-301).
 
 ## Resolve duplicate installations
 
