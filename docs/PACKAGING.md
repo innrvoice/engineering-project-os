@@ -1,6 +1,6 @@
 # Release packaging
 
-For Engineering Project OS 3.0.0, build the exact ZIP once and record its SHA-256. Directory is the primary installation channel. The [setup guide](SETUP.md) covers the GitHub and standalone alternatives.
+For Engineering Project OS 3.0.1, build the exact ZIP once and record its SHA-256. Directory is the primary installation channel. The [setup guide](SETUP.md) covers the GitHub and standalone alternatives.
 
 ## Prepare a candidate and verify it before release
 
@@ -97,8 +97,8 @@ Dispositions stay private and bind the repository, PR, reviewed head, exact comm
 
 1. Freeze and check the source and ZIP. Retain real migration, native acceptance and comparative results.
 2. Open the PR for CI and independent Code and Security reviews. Address remarks and verify the final reviewed commit.
-3. With owner authorization and both release guards passing, submit the reviewed ZIP to the Directory. Wait until the public listing offers 3.0.0 and verify it there.
-4. Once 3.0.0 is available in the Directory, run the required guards immediately before merge and publication. With owner authorization, update GitHub. Confirm the merged tree matches the reviewed tree, verify the tag and download hash and check the Social Preview in repository settings.
+3. With owner authorization and both release guards passing, submit the reviewed ZIP to the Directory. Wait until the public listing offers 3.0.1 and verify it there.
+4. Once 3.0.1 is available in the Directory, run the required guards immediately before merge and publication. With owner authorization, update GitHub. Confirm the merged tree matches the reviewed tree, verify the tag and download hash and check the Social Preview in repository settings.
 
 ## Release notes
 

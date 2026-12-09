@@ -186,7 +186,7 @@ class KnowledgeAssetTest(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        self.assertEqual(PROJECT_OS.VERSION, "3.0.0")
+        self.assertEqual(PROJECT_OS.VERSION, "3.0.1")
         self.assertEqual(PROJECT_OS.SCHEMA_VERSION, 5)
         self.assertEqual(portable["version"], PROJECT_OS.VERSION)
         self.assertEqual(compatibility["version"], PROJECT_OS.VERSION)
@@ -366,7 +366,7 @@ class KnowledgeAssetTest(unittest.TestCase):
                 self.assertEqual(match.group().splitlines()[0], "## Upgrade to " + PROJECT_OS.VERSION)
                 self.assertEqual(
                     set(re.findall(r"\bv?(\d+\.\d+\.\d+)\b", match.group())),
-                    {PROJECT_OS.VERSION, "2.3.0", "2.2.4", "2.2.3"},
+                    {PROJECT_OS.VERSION, "3.0.0", "2.3.0", "2.2.4", "2.2.3"},
                 )
                 active_text = upgrade_section.sub("", active_text)
             current_versions = set(re.findall(r"\bv?(\d+\.\d+\.\d+)\b", active_text))

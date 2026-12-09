@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "engineering-project-os",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Let Codex keep track of what you decided, what you changed your mind about and what you left for later.",
   "author": {
     "name": "Pavel Bochkov Rastopchin",

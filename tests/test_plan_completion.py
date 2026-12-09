@@ -65,6 +65,96 @@ class PlanCompletionTest(unittest.TestCase):
         write_json(self.requests_path, {'schema_version': 1, 'next_id': 2, 'requests': [value]})
         return value
 
+    def use_old_agents_as_evidence(self):
+        agents = self.root / 'AGENTS.md'
+        original = agents.read_bytes().replace(PROJECT_OS.WORKFLOW_WRITEBACK_ROUTE.encode(),
+                                              PROJECT_OS.PRIOR_WORKFLOW_WRITEBACK_ROUTE.encode())
+        agents.write_bytes(original)
+        contract = json.loads(self.contract_path.read_text())
+        proof = contract['gates'][0]['evidence'][0]
+        proof.update(path='AGENTS.md', sha256='sha256:' + hashlib.sha256(original).hexdigest())
+        write_json(self.contract_path, contract)
+        return original
+
+    def test_upgrade_preserves_closed_plan_proof_and_receipt(self):
+        original = self.use_old_agents_as_evidence()
+        self.assertEqual(self.complete().returncode, 0)
+        contract = self.contract_path.read_bytes()
+        index = self.index_path.read_bytes()
+        before = file_hashes(self.root)
+        preview = run_cli('upgrade', '--target', str(self.root), '--dry-run')
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("preserve: plan '001' gate 'sample' evidence AGENTS.md", preview.stdout)
+        self.assertEqual(before, file_hashes(self.root))
+        applied = run_cli('upgrade', '--target', str(self.root))
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertNotEqual((self.root / 'AGENTS.md').read_bytes(), original)
+        self.assertEqual(self.contract_path.read_bytes(), contract)
+        self.assertEqual(self.index_path.read_bytes(), index)
+        self.assertEqual(self.check().returncode, 0)
+        check = run_cli('checkpoint', '--target', str(self.root), '--check', '--json')
+        self.assertEqual(json.loads(check.stdout)['receipt']['completed_plan'], '001')
+        after = file_hashes(self.root)
+        self.assertEqual(run_cli('upgrade', '--target', str(self.root)).returncode, 0)
+        self.assertEqual(after, file_hashes(self.root))
+        status = run_cli('plan', 'status', '--target', str(self.root), '--id', '001', '--require-ready', '--json')
+        self.assertEqual(status.returncode, 0, status.stdout)
+        archive = self.root / json.loads(status.stdout)['historical_evidence']['AGENTS.md']
+        self.assertEqual(archive.read_bytes(), original)
+        archive.unlink()
+        self.assertNotEqual(self.check().returncode, 0)
+        archive.write_bytes(b'changed proof')
+        self.assertNotEqual(self.check().returncode, 0)
+
+    def test_upgrade_rejects_active_proof_in_preview_and_apply(self):
+        self.use_old_agents_as_evidence()
+        before = file_hashes(self.root)
+        for flags in (['--dry-run'], []):
+            result = run_cli('upgrade', '--target', str(self.root), *flags)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("plan '001' gate 'sample' evidence AGENTS.md", result.stderr)
+            self.assertEqual(before, file_hashes(self.root))
+
+    def test_upgrade_rejects_occupied_archive_before_writing(self):
+        original = self.use_old_agents_as_evidence()
+        self.assertEqual(self.complete().returncode, 0)
+        archive = self.root / '.agents/evidence/plan-proof-snapshots' / (hashlib.sha256(original).hexdigest() + '.bin')
+        archive.parent.mkdir()
+        archive.write_bytes(b'unrelated')
+        before = file_hashes(self.root)
+        for flags in (['--dry-run'], []):
+            result = run_cli('upgrade', '--target', str(self.root), *flags)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('snapshot collision', result.stderr)
+            self.assertEqual(before, file_hashes(self.root))
+
+    def test_upgrade_rejects_shared_file_alias_before_writing(self):
+        original = self.use_old_agents_as_evidence()
+        alias = self.root / 'other-name.md'
+        os.link(self.root / 'AGENTS.md', alias)
+        contract = json.loads(self.contract_path.read_text())
+        contract['gates'][0]['evidence'][0]['path'] = alias.name
+        write_json(self.contract_path, contract)
+        self.assertEqual(self.complete().returncode, 0)
+        before = file_hashes(self.root)
+        for flags in (['--dry-run'], []):
+            result = run_cli('upgrade', '--target', str(self.root), *flags)
+            self.assertIn('aliases', result.stderr)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(before, file_hashes(self.root))
+        self.assertEqual(alias.read_bytes(), original)
+
+    def test_failed_upgrade_rolls_back_historical_proof_with_the_working_files(self):
+        self.use_old_agents_as_evidence()
+        self.assertEqual(self.complete().returncode, 0)
+        before = file_hashes(self.root)
+        paths = set(self.root.rglob('*'))
+        with mock.patch.object(PROJECT_OS, 'require_passing_check', side_effect=PROJECT_OS.ProjectOSError('post-write failure')):
+            with self.assertRaisesRegex(PROJECT_OS.ProjectOSError, 'rolled back'):
+                PROJECT_OS.upgrade_project(self.root, None, None, None, None, False)
+        self.assertEqual(file_hashes(self.root), before)
+        self.assertEqual(set(self.root.rglob('*')), paths)
+
     def test_pending_remote_migration_blocks_done_after_local_success(self):
         contract = json.loads(self.contract_path.read_text())
         contract['gates'].append({'id': 'migration', 'condition': 'The remote migration is applied.', 'evidence_class': 'production',

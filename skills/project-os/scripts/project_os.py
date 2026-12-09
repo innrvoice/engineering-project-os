@@ -21,7 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Sequence
 
 
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 SCHEMA_VERSION = 5
 PROGRAM_RELATIVE_PATH = ".agents/PROGRAM.md"
 PACK_NAMES = ("service", "web", "mobile", "data", "delivery")
@@ -2988,9 +2988,17 @@ def read_plan_input(
         return None, path
 
 
+def plan_proof_archive(root: Path, system: dict[str, Any], digest: str) -> Path:
+    directory = safe_relative(root, system["paths"].get("evidence"))
+    if directory is None or not FULL_SHA256_PATTERN.fullmatch(digest):
+        raise ProjectOSError("Invalid closed-plan evidence directory or SHA-256")
+    return directory / "plan-proof-snapshots" / (digest[7:] + ".bin")
+
+
 def validate_contract(
     root: Path, plan: dict[str, Any], errors: list[str],
     snapshots: dict[Path, str] | None = None,
+    archived: dict[str, str] | None = None, system: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     label = f"plan {plan.get('id')!r} contract"
     contract, path = read_plan_input(root, plan.get("contract_path"), label, errors, snapshots)
@@ -3010,6 +3018,7 @@ def validate_contract(
         return contract
     check_unique_ids(gates, label + " gates", errors,
                      ("id", "condition", "evidence_class", "target", "status", "evidence", "next_action", "reason"), GATE_STATUSES)
+    unused_archives = set(archived or {})
     for gate in gates:
         if not isinstance(gate, dict):
             continue
@@ -3046,6 +3055,13 @@ def validate_contract(
                 errors.append(f"{gate_label} unsafe evidence path: {raw_path!r}")
                 continue
             try:
+                if archived and raw_path in archived:
+                    expected = archived[raw_path]
+                    if not isinstance(expected, str) or expected != proof.get("sha256"):
+                        raise ProjectOSError("Archived digest differs from the contract")
+                    assert system is not None
+                    proof_path = plan_proof_archive(root, system, expected)
+                    unused_archives.discard(raw_path)
                 reject_symlink_path(root, proof_path)
                 content, _ = read_regular_at_path(proof_path)
                 digest = hashlib.sha256(content).hexdigest()
@@ -3062,6 +3078,8 @@ def validate_contract(
                 errors.append(f"{gate_label} evidence target mismatch")
             if type(proof.get("revision")) is not int or proof.get("revision") != revision:
                 errors.append(f"{gate_label} evidence revision is stale")
+    if unused_archives:
+        errors.append(f"{label} has snapshots for unknown evidence paths")
     return contract
 
 
@@ -3196,6 +3214,15 @@ def validate_plan_records(
     for raw_path in paths.get("project_knowledge", []):
         if isinstance(raw_path, str):
             owners[raw_path.casefold()] = "project knowledge"
+    archives = system.get("plan_evidence_snapshots", {})
+    if not isinstance(archives, dict):
+        errors.append("SYSTEM plan_evidence_snapshots must be an object")
+        archives = {}
+    for identifier, bindings in archives.items():
+        plan = by_id.get(identifier, {})
+        if (plan.get("status") != "done" or identifier in legacy_closed or
+                not isinstance(bindings, dict) or not bindings):
+            errors.append(f"Invalid closed-plan proof bindings for {identifier!r}")
     identities: dict[tuple[int, int], str] = {}
     for raw_path, owner in owners.items():
         path = safe_relative(root, raw_path)
@@ -3232,7 +3259,9 @@ def validate_plan_records(
             except (OSError, UnicodeError, ProjectOSError) as error:
                 errors.append(f"plan {plan['id']!r} {key} missing or unsafe: {error}")
         if plan.get("contract_path") is not None:
-            contract = validate_contract(root, plan, errors, snapshots)
+            bindings = archives.get(plan["id"])
+            contract = validate_contract(root, plan, errors, snapshots,
+                                         bindings if isinstance(bindings, dict) else None, system)
             if contract is not None:
                 contracts[plan["id"]] = contract
     if requests_value is None:
@@ -3375,6 +3404,9 @@ def plan_status_report(root: Path, plan_id: str | None, snapshots: dict[Path, st
             "ready": ready, "readiness": "READY" if ready else "NOT_READY",
             "readiness_blockers": readiness_blockers,
             "can_complete": not errors and not blockers, "errors": errors, "blockers": blockers,
+            **({"historical_evidence": {raw: plan_proof_archive(root, system, digest).relative_to(root).as_posix()
+                                        for raw, digest in system["plan_evidence_snapshots"][plan["id"]].items()}}
+               if not errors and plan["id"] in system.get("plan_evidence_snapshots", {}) else {}),
             "gates": list(contract_gate_map(contract).values()),
             "requests": [request for request in requests if plan["id"] in (request.get("origin_plan"), request.get("target_plan"))],
             "following_slices": [item for item in plans if item.get("status") == "planned"]}
@@ -6676,6 +6708,71 @@ def migrated_checkpoint(
     return state_path, updated, state_digest
 
 
+def preserve_closed_plan_proofs(
+    root: Path, system: dict[str, Any], index: dict[str, Any], contracts: dict[str, dict[str, Any]],
+    changed: set[Path], snapshots: dict[Path, str], archives: dict[Path, bytes],
+) -> bool:
+    """Bind only evidence this transaction would invalidate. Keep the original contract and receipt intact."""
+    if not changed:
+        return False
+    # macOS can resolve two spellings of a path to the same directory entry.
+    # A transaction cannot guard that entry as both changed and unchanged.
+    changed_names = {}
+    for path in changed:
+        if path.is_file():
+            details = path.stat()
+            changed_names[(details.st_dev, details.st_ino)] = path
+    added = False
+    for plan in index["plans"]:
+        identifier = plan["id"]
+        contract = contracts.get(identifier)
+        if not contract:
+            continue
+        for gate in contract["gates"]:
+            for proof in gate["evidence"]:
+                raw, digest = proof["path"], proof["sha256"]
+                bindings = system.get("plan_evidence_snapshots", {}).get(identifier, {})
+                if raw in bindings:
+                    if plan_proof_archive(root, system, digest) in changed:
+                        raise ProjectOSError(f"Upgrade would replace archived evidence for plan {identifier}: {raw}")
+                    continue
+                source = safe_relative(root, raw)
+                label = f"plan {identifier!r} gate {gate['id']!r} evidence {raw}"
+                if source not in changed:
+                    if source is None:
+                        raise ProjectOSError(f"Unsafe path for {label}")
+                    details = source.stat()
+                    alias = changed_names.get((details.st_dev, details.st_ino))
+                    if alias is not None:
+                        raise ProjectOSError(f"Upgrade destination {alias.relative_to(root)} aliases {label}; review the shared file")
+                    continue
+                if plan["status"] != "done" or identifier in index.get("legacy_closed", {}):
+                    raise ProjectOSError(f"Upgrade would change {label}; review this gate before upgrading")
+                archive = plan_proof_archive(root, system, digest)
+                reject_symlink_path(root, archive)
+                if archive in changed or any(p.exists() and not p.is_dir() for p in archive.parents):
+                    raise ProjectOSError(f"Cannot preserve {label}: archive destination is occupied")
+                reject_symlink_path(root, source)
+                data, _ = read_regular_at_path(source)
+                actual = hashlib.sha256(data).hexdigest()
+                retain_snapshot(snapshots, source, actual)
+                if "sha256:" + actual != digest:
+                    raise ProjectOSError(f"Evidence changed before archiving: {label}")
+                if archive.exists():
+                    if not archive.is_file():
+                        raise ProjectOSError(f"Historical plan snapshot collision: {archive.relative_to(root)}")
+                    existing, _ = read_regular_at_path(archive)
+                    if existing != data:
+                        raise ProjectOSError(f"Historical plan snapshot collision: {archive.relative_to(root)}")
+                    retain_snapshot(snapshots, archive, actual)
+                else:
+                    archives[archive] = data
+                system.setdefault("plan_evidence_snapshots", {}).setdefault(identifier, {})[raw] = digest
+                print(f"preserve: {label} -> {archive.relative_to(root)}")
+                added = True
+    return added
+
+
 def upgrade_project(
     root: Path,
     legacy_program_state: str | None,
@@ -6876,33 +6973,48 @@ def upgrade_project(
         prospective_index_path = safe_relative(root, next_paths.get("plans"))
         assert prospective_index_path is not None
         prospective_index = migrate_plan_index(load_json(prospective_index_path))
-        validate_plan_records(root, next_system, prospective_errors, snapshots,
+        index, contracts, _ = validate_plan_records(root, next_system, prospective_errors, snapshots,
                               index_value=prospective_index,
                               requests_value={"schema_version": 1, "next_id": 1, "requests": []})
     else:
-        validate_plan_records(root, next_system, prospective_errors, snapshots)
+        index, contracts, _ = validate_plan_records(root, next_system, prospective_errors, snapshots)
     if prospective_errors:
         raise ProjectOSError("Upgrade record conflicts: " + "; ".join(prospective_errors))
-    serialized_system = json.dumps(next_system, indent=2, ensure_ascii=False) + "\n"
-    if hashlib.sha256(serialized_system.encode("utf-8")).hexdigest() != original_digest:
-        replacements.append((system_path, serialized_system, original_digest))
-    refresh_handoff = schema == SCHEMA_VERSION and original_system["project_os_version"] != VERSION
-    updates = {path: content for path, content, _ in replacements}
-    handoff = migrated_checkpoint(root, original_system, updates, snapshots) if refresh_handoff else None
-    changed_paths = {path for path, *_ in [*creates, *replacements, *deletions]}
-    if handoff:
-        changed_paths.add(handoff[0])
-    proof_creates, proof_replacements = plan_finding_proof_migration(
-        root, original_system, snapshots, finding_proof_review, changed_paths,
-    )
-    if handoff:
-        if proof_replacements:
+    # Binding a proof can itself change SYSTEM and its checkpoint. Plan those writes
+    # together until no additional evidence needs preserving, before preview or apply.
+    archives: dict[Path, bytes] = {}
+    while True:
+        planned = list(replacements)
+        serialized_system = json.dumps(next_system, indent=2, ensure_ascii=False) + "\n"
+        if hashlib.sha256(serialized_system.encode("utf-8")).hexdigest() != original_digest:
+            planned.append((system_path, serialized_system, original_digest))
+        refresh_handoff = schema == SCHEMA_VERSION and (
+            original_system["project_os_version"] != VERSION or
+            next_system.get("plan_evidence_snapshots") != original_system.get("plan_evidence_snapshots")
+        )
+        updates = {path: content for path, content, _ in planned}
+        handoff = migrated_checkpoint(root, original_system, updates, snapshots) if refresh_handoff else None
+        changed_paths = {path for path, *_ in [*creates, *planned, *deletions]}
+        if handoff:
+            changed_paths.add(handoff[0])
+        proof_creates, proof_replacements = plan_finding_proof_migration(
+            root, original_system, snapshots, finding_proof_review, changed_paths,
+        )
+        if handoff and proof_replacements:
             updates.update((path, content) for path, content, _ in proof_replacements)
             handoff = migrated_checkpoint(root, original_system, updates, snapshots)
-            assert handoff is not None
+        changed_paths.update(path for path, *_ in [*proof_creates, *proof_replacements])
+        try:
+            added = preserve_closed_plan_proofs(root, next_system, index, contracts, changed_paths, snapshots, archives)
+        except OSError as error:
+            raise ProjectOSError(f"Cannot safely preserve plan evidence during upgrade: {error}") from error
+        if not added:
+            break
+    replacements = planned + proof_replacements
+    if handoff:
         replacements.append(handoff)
     creates.extend(proof_creates)
-    replacements.extend(proof_replacements)
+    creates.extend(archives.items())
 
     print(f"upgrade schema: {schema} -> {SCHEMA_VERSION}")
     print(f"upgrade mode: {original_system.get('mode')} -> {next_system.get('mode')}")
